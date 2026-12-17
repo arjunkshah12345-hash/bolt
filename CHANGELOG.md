@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-12-17
+
+### CI
+- Hosted GitHub Actions: Linux gcc/clang, Linux ASan+UBSan with libFuzzer (5 min per push, 30 min nightly), macOS arm64 JIT suites, and a benchmark smoke on ubuntu x86_64, ubuntu arm64 and macOS arm64 runners.
 
 ### Fixed
 - `constant()` checked the immediate range with signed `value + 64`, which overflowed for literals near `INT32_MAX`. That is undefined behavior in C. Found by the new libFuzzer target under UBSan. The emitted bytes are unchanged.

@@ -148,8 +148,9 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Scripted reproduce from clean clone; pinned tool versions; ≥2 independent machines/arch with overlapping medians or published disagreement; quiet/nice protocol documented |
-| **Status** | **PARTIAL** — correctness reproduces on Linux arm64 (native VM) and Linux x86_64 (emulated) from a clean copy via `ci/linux-local.sh`, but both run on the same M4. **No independent-hardware performance numbers.** This needs another physical machine or hosted runners (see G15). |
-| **Commands** | `docker run --rm -v "$PWD":/src:ro node:22-bookworm sh /src/ci/linux-local.sh` (add `--platform linux/amd64` for x86_64) |
+| **Status** | **PASS** — hosted GitHub runners (independent of the dev M4) reproduce the headline: `bench.mjs` medians at 10,000 exports are Bolt 6.07 / Bun 43.9 / rustc 1310 ms on ubuntu-24.04 x86_64, 6.32 / 36.3 / 1494 ms on ubuntu-24.04-arm, 4.12 / 20.5 / 1203 ms on macos-15 arm64 (VM). Same ordering on every machine and size; all outputs correctness-checked. Correctness also reproduces in local Linux containers via `ci/linux-local.sh`. Bare-metal non-Apple hardware is still untested. |
+| **Commands** | CI job `bench` (`.github/workflows/ci.yml`); `docker run --rm -v "$PWD":/src:ro node:22-bookworm sh /src/ci/linux-local.sh` (add `--platform linux/amd64` for x86_64) |
+| **Evidence** | [bench-results/hosted-bench.md](bench-results/hosted-bench.md) (Actions run 49958108444 / 49959078570) |
 | **Evidence** | Linux aarch64 gcc 12.2 Bolt `1433611c…`; Linux x86_64 gcc 12.2 Bolt `eb739633…`; all 6 suites pass on both |
 | **Dependencies** | Second physical host or hosted CI runners |
 
@@ -232,10 +233,10 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Automated CI on PR: build + unit suites + ASan; pinned benchmark smoke; release tags with binary SHA; changelog |
-| **Status** | **PARTIAL** — `.github/workflows/ci.yml` (Linux gcc/clang, Linux ASan+UBSan + fuzz, macOS arm64 JIT) and `release.yml` (tagged binaries + SHA-256) are written, and every job command was run locally in matching containers. [CHANGELOG.md](CHANGELOG.md) added. **Not hosted:** this directory is not a git repo and nothing has been pushed. |
+| **Status** | **PASS** — hosted at the private repo `arjunkshah12345-hash/bolt`. Every push and PR runs Linux x86_64 gcc+clang suites, Linux ASan+UBSan suites, a libFuzzer regression replay plus 5 min of fuzzing (30 min nightly; first hosted run: 3.57M execs, 0 crashes), the macOS arm64 JIT suites, and a pinned benchmark smoke on three runner types. `release.yml` builds tagged binaries with SHA-256 files. [CHANGELOG.md](CHANGELOG.md). |
 | **Commands** | Local stand-ins: `node verify-local.mjs --suite full --timeout-ms 300000`; `ci/linux-local.sh`; `fuzz/linux-fuzz.sh` |
 | **Evidence** | Report `verify-reports/verify-2026-12-17T00-09-59-314Z-be451f8e.json` (Bolt `ed205e2d…`, pass) |
-| **Dependencies** | Push to a GitHub repo under `arjunkshah12345-hash` (needs owner approval) |
+| **Dependencies** | — |
 
 ---
 
@@ -255,14 +256,12 @@
 
 | Gate | Why it blocks | Jump |
 | --- | --- | --- |
-| **G8** | No independent-hardware performance evidence (Linux runs share the M4) | [G8](#g8-repeatability--independent-hardware) |
-| **G15** | CI written but not hosted; no tagged release | [G15](#g15-release--ci) |
 | **G7** | Runtime not won vs `rustc -O` on every kernel | [G7](#g7-runtime-metrics-separate-from-compile) |
 | **G13** | Narrow i32 dialect, not a general language | [G13](#g13-language-features) |
 | **G14** | No formatter or LSP | [G14](#g14-developer-tooling) |
 | **G4 scale** | Real-code corpus is 4 KB, not a large codebase | [G4](#g4-real-corpora) |
 
-Closed this round: G3, G6, G10 (locally), G11 (compiler path), G12. Even so, these support a **compile-speed and memory** claim only, not an overall or runtime “world-class” claim.
+Closed: G3, G6, G10, G11 (compiler path), G12, plus G8 and G15 on hosted CI. Even so, these support a **compile-speed and memory** claim only, not an overall or runtime “world-class” claim.
 
 ---
 
