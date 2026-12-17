@@ -28,6 +28,10 @@ jobs:
   sanitizers:
     name: linux ASan+UBSan + fuzz
     runs-on: ubuntu-24.04
+    env:
+      # The one-shot CLI deliberately leaves process-lifetime buffers to the OS at exit.
+      # Leak checking stays on for the libFuzzer harness, which frees every input's state.
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,20 +45,21 @@ jobs:
       - name: fuzz regressions must stay clean
         run: |
           clang -std=c11 -O1 -g -pthread -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all fuzz/libfuzzer.c -o bolt-libfuzzer
-          ./bolt-libfuzzer -runs=0 fuzz/seeds fuzz/regressions
+          ASAN_OPTIONS=detect_leaks=1 ./bolt-libfuzzer -runs=0 fuzz/seeds fuzz/regressions
       - name: fuzz (5 min on push, 30 min nightly)
         run: |
           budget=300; [ "${{ github.event_name }}" = schedule ] && budget=1800
-          mkdir -p corpus crashes
+          mkdir -p crashes
+          export ASAN_OPTIONS=detect_leaks=1
           ./bolt-libfuzzer -dict=fuzz/bolt.dict -max_len=4096 -timeout=5 -close_fd_mask=2 \
-            -artifact_prefix=crashes/ -max_total_time=$budget corpus fuzz/seeds fuzz/regressions
+            -artifact_prefix=crashes/ -max_total_time=$budget fuzz/corpus fuzz/seeds fuzz/regressions
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: fuzz-crashes, path: crashes/ }
 
   macos:
     name: macos arm64 (native JIT)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
