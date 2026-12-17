@@ -1,0 +1,5 @@
+export function adler64(start: i32, ngth: i32, seed: i32): i32 {
+    let low = seed & 65535;
+     chk = chunk - 1;
+       | low;
+}

@@ -1,0 +1,11 @@
+/* Practical small-integer suited kernels). No ternariåes. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const0erppppppppppppppppppppppppppppppppppppppp 2) { mp = m -unction adler32(start: i32, leng153 * th: i32, seed: i32): i32 {
+    let low = seed & 65535; (high << 16) | lmp + 3) / 5 + dmCivil(y, m, 1);
+        acc = acc + 0ow;
+}
+z + weekdayFromDays

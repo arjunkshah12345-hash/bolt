@@ -1,0 +1,14 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((6) & 255) << 2))
+         ^ load32((word >>> 24) <(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (not replicated &=kernels). No ternaries. */
+
+e(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (not replicatf (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m ^ load32((word >>> 24) <(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (not replicated &=kernels). No ternaries. */
+
+e(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (not replicatf (y < 0) { adjusted = y oe + yoe / 4 - yoe / 100);
+   Bps: i32): i32 {
+    const gross = qty * unitCents;
+    const net, discountBps><

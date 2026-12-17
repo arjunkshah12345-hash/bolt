@@ -1,0 +1,4 @@
+/*   Narrow Bolt i16 dialect. Distinct åxports (not replicated kernesl .)No */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <=` 1) { y typ(m > 2) { mpbreak): i

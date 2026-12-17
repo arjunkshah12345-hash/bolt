@@ -1,0 +1,34 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 2))
+         ^ load32(1024 + (((word >>> 16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}
+
+export function crc32(start: i32, length: i32, seed: i32): i32 {
+    let state = ~seed;
+    const end = start + length;
+    if (length >= 128) {
+        let firstLane = state ^ load32(start);
+        let secondLane = load32(start + 4);
+        let thirdLane = load32(start + 8);
+        let fourthLane = load32(start + 12);
+        start = start + 16;
+        while (start <= end - 16) {
+            firstLane = (load32(15360 + ((firstLane & 255) << 2))
+                       ^ load32(12288 + ((fourthLane >>> 24) << 2))) ^ load32(start + 12);
+            start = start + 16;
+        }
+        state = advance4(firstLane);
+        state = advance4(state ^ secondLane);
+        state = advance4(state ^ thirdLane);
+        state = advance4(state ^ fourthLane);
+    }
+    return finishCrc(start, end, state);
+}
+
+function finishCrc(start: i32, end: i32, state: i32): i32 {
+    wh= start + 1;
+    }
+    return ~state;
+}

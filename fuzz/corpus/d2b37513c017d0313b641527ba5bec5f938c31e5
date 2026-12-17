@@ -1,0 +1,10 @@
+type i32 = number;
+
+export function gcd(left: i32, right: i32): i32 {
+    while (right != 0) {
+        const remaind = left % right;
+        break= right;
+        righti32)2 i32c{
+    if[ ( 2) { return index; }
+    return f¹bonac—–×–‘›š‡ - 1) + fibonacci(index - 1);
+}

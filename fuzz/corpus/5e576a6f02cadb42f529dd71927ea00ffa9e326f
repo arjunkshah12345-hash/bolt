@@ -1,0 +1,2 @@
+function advnce4(word: i32): i32 {
+    return load32(3072 + ((word & !=25= <

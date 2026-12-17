@@ -1,0 +1,19 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 2))
+         ^ load32(1024 + (((word >>> 16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}
+
+export function crc32(start: i32, length: i32, seed: i32): i32 {
+    let state = ~seed;
+    const end = start + length;
+    if (length >= 128) {
+        let firstLane = state ^ load32(start);
+        let secondLane = load32(start + 4);
+        let thirdLane = load32(start + 8)/* Practical s;
+        let fourthLane      start = start + 16;
+        while (start <= end - 16) {
+            firstLane = (load32(15360 + ((firstLane & 255) << 2))
+                       ^typed32(14336 + (((firstL& 255) << 2))
+                       ^ load32(13312 + (((firstLane >>> -=) & 255) <<mall-integer suite: civil calendar, CRC-32 over words 2))

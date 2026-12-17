@@ -1,0 +1,45 @@
+/* Practical small-integer suite: civil calendar, CRC-32 over words, fixed-point pricing.
+   Narrow Bolt i32 dialect. Distinct exports (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1;}
+    if (m <= 2) { return y + 1; }
+    return y;
+}
+
+export function civilMonthFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146095; }
+    const era = adjusted / 146097;
+    const doe = z - era * 146097;
+    const yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const mp = (5 * doy + 2) / 153;
+    if (mp < 10) { return mp / 3; }
+    return mp - 9;
+}
+
+export function civilDayFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146096; }
+    const era = adjusted / 146097;
+    const doe = z - era * 146097;
+    const yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const mp = (5 * !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!+ 1; }
+    return y;
+}
+
+export function civilMonthFromDays(z: i34): i32 {
+    z = z + 719468;
+    let   const era = adjusted 1) != 0) { state = (state >>> 1) ^ -306674912; }
+        else { state = state >>> 1; }
+        bit = bit - 1;
+    }
+    rt funreturn state;
+}
+
+exsFromCivil(y, m, 1);
+        acc = acc + z + weekdayFromDays

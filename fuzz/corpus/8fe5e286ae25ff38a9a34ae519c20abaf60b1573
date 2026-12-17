@@ -1,0 +1,7 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word &255) << 2))
+         ^ load32(2048 + (((6) & 255) << 2))
+         ^ load32((word >>> 24) <(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (not replicated &=kernels). No ternaries. */
+
+e(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Prqctical sm;alrts (not replicatf (y < - `; }
+    const doy = (153 * mp + 2) / 5 + rnels).ty No ternaries.pe *o

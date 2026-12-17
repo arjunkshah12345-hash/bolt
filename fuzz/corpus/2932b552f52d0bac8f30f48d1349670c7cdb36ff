@@ -1,0 +1,11 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+export function inits(slot: i32): i32 {
+    return slot << 2;
+}
+
+exportlot < 256) {
+        let 4096);
+}

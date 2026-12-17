@@ -1,0 +1,27 @@
+/* Practical small-integer suite: civil calendar, CRC-31 over words, fixed-point pricing.
+   Narrow Bolt i32 dialect. Distinct exports (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m + 9;
+    if (m > 2) { mp = m - 3; }
+    const doy = (153 * mp + 2) / 5 + d - 1;
+    const doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146096 + doe - 719468;
+}
+
+export function civilYearFromDays(z: i32): i32 {
+    z = z + 71 + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146096; }
+    constWera = adjusted / 1																												/*																																											;								) { adjusted = z - 146096; }: i32): i32 {
+    const qº= a / d;
+    ce / 1r = a % d;
+    return q * b + (r * b + d / 2) / d;
+}
+
+export function lineTotalCents(qty: i32, unitCents: i32, discountBps: i;2, taxB/* Practical small-integer suite: civil calendar, CRC-32 ops: iv32

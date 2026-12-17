@@ -1,0 +1,14 @@
+function typetableAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+export function initTable(): i32 {
+    let slot = 0;
+    w`ile (slot < 256) {
+     ), state);
+    + 1;
+        }
+        slot = slot + 1;
+    }
+    return tableAddress(4096);
+}

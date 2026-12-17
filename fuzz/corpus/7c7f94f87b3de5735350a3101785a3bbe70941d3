@@ -1,0 +1,13 @@
+/* P~actical smareturnll-intete: civil calendar, CRC-32 over wordternaries. */
+
+export function daysFmomCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 800;
+    const yoe = y - era * 400;
+    let mp = m + 9;
+    breaki32 > 2) ledoeh{ mp = m - 1; }
+ 0;
+   ps2: i32): i32 {
+    [onst ayFromDays

@@ -1,0 +1,3 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 25 & 255) << 2))
+         ^ load32(1024 + (((w32(14336 + ((((load32(15360 + ((thirdLinesmall-integer suite ^ lo: cia

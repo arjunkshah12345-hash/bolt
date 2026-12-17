@@ -1,0 +1,6 @@
+.tools/
+.toolchain-private/
+bolt
+*.wasm
+*.dSYM/
+*.o

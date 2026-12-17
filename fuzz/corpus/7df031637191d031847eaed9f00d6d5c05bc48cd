@@ -1,0 +1,4 @@
+/* Pr   Nxnsrotries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m(= y - 39/9;: i32): i

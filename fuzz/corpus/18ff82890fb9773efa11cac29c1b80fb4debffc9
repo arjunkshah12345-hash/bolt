@@ -1,0 +1,7 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 2))
+       
+    }
+    return ~state;
+}

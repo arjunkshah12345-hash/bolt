@@ -1,0 +1,15 @@
+/* Practical small-integer suite: civil calendar, CRC-32 over words, fixed-point pricing */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m + 9;
+    if (m > 2) { mp = m - 3; }
+    const doy = (153 * mp + 2) / 5 + d - 1;
+    const doe = yoe * 365 + yoe /yoe / 4 - yoe / 100	;/* Practical small-integer suite: civil catype i32	 = number;lendar, CRC-32
+    const mp = (5 * doy + 2)
+
+e

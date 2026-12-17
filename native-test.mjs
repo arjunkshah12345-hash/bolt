@@ -1,0 +1,340 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+
+const bolt = process.env.BOLT || './bolt';
+const dir = mkdtempSync(`${tmpdir()}/bolt-native-`);
+const input = `${dir}/input.ts`;
+const output = `${dir}/out.wasm`;
+const operators = ['+', '-', '*', '/', '%', '<<', '>>', '>>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', '===', '!=='];
+const widths = [1, 5, 9, 10, 11, 12, 16, 32, 129];
+function spillCase(width) {
+    const names = Array.from({length:width}, (_, index) => `arg${index}`);
+    const params = names.map(name => `${name}:i32`).join(',');
+    const groups = [];
+    for (let offset = 0; offset < width; offset += 32)
+        groups.push(names.slice(offset, offset + 32).reduceRight((rest, name) => `(${name} * 13 + (${rest} ^ 77))`, '19'));
+    const folded = groups.join('+');
+    const args = names.map((name, index) => index % 3 ? name : `mix(${name},arg0)`);
+    return `function fold${width}(${params}):i32{return ${folded};}
+        export function spill${width}(${params}):i32{
+            let state=arg0;
+            let rounds=7;
+            while(rounds>0){
+                state=(state+rounds)^fold${width}(${args.join(',')});
+                arg0=state+arg0;
+                rounds=rounds-1;
+            }
+            return state+${folded};
+        }`;
+}
+
+function immediates() {
+    const statements = [];
+    for (const value of [0,1,7,31,32,33,4095,4096,65535,65536,2147483648,4294967295]) {
+        for (const op of ['+', '-', '>>', '>>>', '<<', '<', '<=', '>', '>=', '==', '!='])
+            statements.push(`state=(state*31)^(arg ${op} ${value});`);
+    }
+    return `export function immediates(arg:i32):i32{let state=arg;${statements.join('')}return state;}`;
+}
+
+function generated() {
+    let seed = 17;
+    function pick(limit) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return (seed >>> 8) % limit;
+    }
+    const operations = ['+', '-', '*', '^', '>>', '>>>', '<<', '|', '&', '<', '>=', '!='];
+    function tree(depth) {
+        if (!depth) return ['state', 'arg', String(pick(4097)), String(seed)][pick(4)];
+        const left = tree(depth - 1), right = tree(depth - 1);
+        switch (pick(10)) {
+            case 0: return `mix(${left},${right})`;
+            case 1: return `second(${left})`;
+            case 2: return `(${left}%(${right}|1))`;
+            default: return `(${left} ${operations[pick(operations.length)]} ${right})`;
+        }
+    }
+    return Array.from({length:12}, (_, index) => `export function generated${index}(arg:i32):i32 {
+        let state=arg;
+        ${Array.from({length:32}, () => `state=state*31+${tree(4)};`).join('\n')}
+        return state;
+    }`).join('\n');
+}
+
+function invoke(args, error) {
+    const result = spawnSync(bolt, args, {encoding:'utf8', timeout:5000});
+    assert.ifError(result.error);
+    assert.equal(result.status, error ? 1 : 0, `${args.join(' ')}: ${result.signal || result.stderr}`);
+    if (error) assert.match(result.stderr, error);
+    return result.stdout;
+}
+
+try {
+    writeFileSync(input, `
+        ${widths.map(spillCase).join('\n')}
+        ${immediates()}
+        ${generated()}
+        export function chain(value:i32):i32{return second(value)+third(value)+second(value+1);}
+        function second(value:i32):i32{let saved=value+1;return third(saved);}
+        function third(value:i32):i32{if(value<0){return 0;}return value*3;}
+        export function leaves(value:i32):i32{return last(12,value+3)+last(value,zero())+last(0,value);}
+        function last(left:i32,right:i32):i32{return right;}
+        function zero():i32{return 0;}
+        export function reduce(count:i32,state:i32):i32 {
+            while(count>0){state=state+count;count=count-1;}
+            return state^count;
+        }
+        export function invariant(count:i32,state:i32,term:i32):i32 {
+            while(count>0){state=state-term;count=count-1;}
+            return state^count;
+        }
+        export function notReduction(count:i32,state:i32):i32 {
+            while(count>0){state=state+state;count=count-1;}
+            return state;
+        }
+        export function wideReduction(value:i32):i32 {
+            ${Array.from({length:16}, (_, index) => `let var${index}=${index};`).join('')}
+            var14=value;
+            while(var14>0){var15=var15-var14;var14=var14-1;}
+            return var15;
+        }
+        export function choose(flag:i32,value:i32):i32 {
+            if(flag){value=value*3+flag;}else{value=(value>>>1)^flag;}
+            return value;
+        }
+        export function guarded(flag:i32):i32 {
+            let result=9;
+            if(flag){result=42/flag;}else{result=7;}
+            return result;
+        }
+        export function chooseWide(flag:i32):i32 {
+            ${Array.from({length:16}, (_, index) => `let var${index}=${index};`).join('')}
+            if(flag){var15=var14;}else{var15=var15+5;}
+            return var15;
+        }
+        export function limits(value:i32):i32 {
+            let count=0;
+            while(value<7){value=value+1;count=count+1;}
+            while(value>=4){value=value-1;count=count+1;}
+            while(value!=9){value=value+1;count=count+1;}
+            while(value==9){value=value+1;count=count+1;}
+            while(value<=count){value=value+1;}
+            while(count>value){count=count-1;}
+            return value^count;
+        }
+        export function nested(value:i32):i32 { return 42 + mix(value, mix(7, value)) - mix(value, 1); }
+        function mix(left:i32,right:i32):i32 { return left * 2654435761 + right; }
+        export function even(value:i32):i32 { if(value==0){return 1;} return odd(value-1); }
+        function odd(value:i32):i32 { if(value==0){return 0;}else{return even(value-1);} }
+        export function tailAdd(left:i32,right:i32):i32 { return addHelper(left,right); }
+        function addHelper(left:i32,right:i32):i32 {
+            if(left==left){return left+right;} return right;
+        }
+        export function tailTrap(value:i32):i32 { return divHelper(value,0); }
+        function divHelper(left:i32,right:i32):i32 {
+            if(right==right){return left/right;} return left;
+        }
+        export function tailOverflow():i32 { return divHelper(-2147483648,-1); }
+        export function tailDeep(value:i32):i32 { return even(value); }
+        export function tailMany(a:i32,b:i32,c:i32,d:i32):i32 { return mix4(a,b,c,d); }
+        function mix4(a:i32,b:i32,c:i32,d:i32):i32 {
+            if(a==a){return ((a*31+b)*31+c)*31+d;} return d;
+        }
+        export function condTail(value:i32):i32 {
+            if(value!=0){return addHelper(value,10);}
+            return value+1;
+        }
+        export function bothTail(value:i32):i32 {
+            if(value!=0){return addHelper(value,10);}
+            else{return mix4(value,2,3,4);}
+        }
+        export function afterTail(value:i32):i32 {
+            if(value>5){return addHelper(value,9);}
+            let keep=value+3;
+            return keep;
+        }
+        export function loops(size:i32):i32 {
+            let sum=0;
+            while(size>0){
+                let col=size;
+                while(col>0){if(col&1){sum=sum+col;}else{sum=sum-size;} col=col-1;}
+                size=size-1;
+            }
+            return sum;
+        }
+        export function unary(value:i32):i32 {return (~value ^ -value) + !value;}
+        export function rotate(value:i32):i32 {return (value >>> 9) | (value << 23);}
+        export function skip(value:i32):i32 {
+            let sum=0;
+            while(value>0){
+                value=value-1;
+                if(value>7){continue;}
+                if(value<4){if(value==3){break;}}
+                let inner=3;
+                while(inner>0){inner=inner-1; if(inner==1){break;} sum=sum+value;}
+            }
+            return sum;
+        }
+        export function recurse():i32 {return recurse();}
+        export function deepTrap():i32 {return 5 + op3(2147483648, -1);}
+        export function wide():i32 {
+            ${Array.from({length:1024}, (_, index) => `let var${index}=${index};`).join('')}
+            return var1023 + mix(var1000,var999);
+        }
+        ${operators.map((op, index) => `export function op${index}(left:i32,right:i32):i32{return left ${op} right;}`).join('\n')}
+        ${readFileSync('example.ts', 'utf8').replace('type i32 = number;', '')}
+    `);
+    invoke([input, output]);
+    const wasm = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(output))).exports;
+    assert.equal(wasm.skip(12), 22);
+    function compare(name, ...args) {
+        const expected = wasm[name](...args);
+        assert.equal(invoke(['--run', input, name, ...args.map(String)]), `${expected}\n`, `${name}(${args})`);
+    }
+    function reject(error, name, ...args) {
+        invoke(['--run', input, name, ...args.map(String)], error);
+    }
+    if (process.platform !== 'darwin' || process.arch !== 'arm64') {
+        reject(/requires macOS ARM64/, 'wide');
+    } else {
+        compare('rotate', -123456789);
+        for (const width of widths) {
+            const args = Array.from({length:width}, (_, index) => Math.imul(index + 1, 0x9e3779b1));
+            compare(`spill${width}`, ...args);
+        }
+        for (const value of [-2147483648,-1,0,1,4095,2147483647]) compare('immediates', value);
+        compare('limits', -10);
+        compare('chain', 9);
+        compare('leaves', 91);
+        for (const count of [-2147483648,-1,0,1,2,7,65535,65536,123456]) {
+            compare('reduce', count, 2147483647);
+            compare('wideReduction', count);
+            compare('invariant', count, -2147483648, 123456789);
+            compare('notReduction', count, 7);
+        }
+        const large = 2147483647n;
+        assert.equal(Number(invoke(['--run', input, 'reduce', String(large), '0'])),
+            Number(BigInt.asIntN(32, large * (large + 1n) / 2n)));
+        for (const flag of [-1,0,1,7]) {
+            compare('choose', flag, -1234567);
+            compare('chooseWide', flag);
+            compare('guarded', flag);
+        }
+        for (let index = 0; index < 12; index++) {
+            for (const value of [-2147483648,0,123456789]) compare(`generated${index}`, value);
+        }
+        for (const [entry, count] of [['chain',3], ['leaves',1], ['even',2], ['fibonacci',1]]) {
+            const stats = JSON.parse(invoke(['--bench-run', input, entry, '10']));
+            assert.equal(stats.jit_functions, count, entry);
+            assert.equal(stats.result, wasm[entry](10));
+        }
+        const report = JSON.parse(invoke(['--bench-run', input, 'loops', '43']));
+        assert.equal(report.result, wasm.loops(43));
+        assert(report.batch > 0 && report.median_ns > 0);
+        assert(report.code_bytes > 0 && report.p95_ns >= report.median_ns);
+        invoke(['--bench-run', input, 'op3', '1', '0'], /division by zero/);
+        for (const index of operators.keys()) {
+            for (const pair of [[-2147483648, 33], [2147483647, -7], [0, 1], [-1, -1]])
+                compare(`op${index}`, ...pair);
+        }
+        compare('op4', -2147483648, -1);
+        compare('op3', -2147483648, 1);
+        compare('nested', 4294967295);
+        compare('even', 401);
+        compare('even', 402);
+        for (const value of [0, 1, 2, 2048]) compare('even', value);
+        for (const value of [0, 1, 2, 2048, 50000, 100000]) {
+            assert.equal(Number(invoke(['--run', input, 'even', String(value)])), value & 1 ^ 1, `even(${value})`);
+            assert.equal(Number(invoke(['--run', input, 'tailDeep', String(value)])), value & 1 ^ 1, `tailDeep(${value})`);
+        }
+        compare('tailAdd', 40, -7);
+        compare('tailMany', 1, 2, 3, 4);
+        compare('tailMany', -5, 9, 0, 11);
+        for (const value of [-3, 0, 1, 7, 2048]) {
+            compare('condTail', value);
+            compare('bothTail', value);
+            compare('afterTail', value);
+        }
+        reject(/division by zero/, 'tailTrap', 9);
+        reject(/integer overflow/, 'tailOverflow');
+        const deep = JSON.parse(invoke(['--bench-run', input, 'even', '50000']));
+        assert.equal(deep.result, 1);
+        assert.equal(deep.jit_functions, 2);
+        compare('loops', 0);
+        compare('loops', 43);
+        compare('skip', 12);
+        compare('unary', 0);
+        compare('unary', -65);
+        compare('wide');
+        compare('gcd', 270, 192);
+        compare('fibonacci', 20);
+        reject(/division by zero/, 'op3', 9, 0);
+        reject(/division by zero/, 'op4', 9, 0);
+        reject(/integer overflow/, 'deepTrap');
+        reject(/stack exhausted/, 'recurse');
+        reject(/unknown export/, 'mix', 1, 2);
+        reject(/wrong argument count/, 'nested');
+        for (const bad of ['', ' 1', '1.5', '0xff', '42z', '-2147483649', '4294967296', '9'.repeat(40)])
+            reject(/decimal i32/, 'nested', bad);
+        // Differential edge coverage for constant-multiply strength reduction and shifted ALU folds.
+        writeFileSync(input, `
+            export function mulConst(value:i32):i32 {
+                let state=value;
+                state=state*0+state*1+state*2+state*3+state*4+state*5;
+                state=state*7+state*8+state*9+state*15+state*16+state*17;
+                state=state*31+state*32+state*33+state*48+state*127+state*128;
+                state=state*255+state*256+(state*-1)+(state*-3);
+                return state;
+            }
+            export function shiftAdd(value:i32,count:i32):i32 {
+                return (value*31+(value>>>7))^count
+                    + (value*3+count) + (value*5) + (value*7) + (value*9)
+                    + (value*15) + (value*17) + (value*48) + ((value<<3)-value);
+            }
+            function step(value:i32):i32{return value*31+(value>>>7);}
+            export function callsEdge(count:i32):i32 {
+                let state=11;
+                while(count>0){state=count^step(state);count=count-1;}
+                return state;
+            }
+            export function andMask(value:i32):i32 {
+                return (value&1)+(value&2)+(value&255)+(value&65535)+(value&4294967294)+(value&85);
+            }
+            export function shiftXor(value:i32,count:i32):i32 {
+                return ((value>>>1)^count)+((value>>>11)^count)+((value<<3)&count)+((value>>2)|count);
+            }
+            export function branchesEdge(count:i32):i32 {
+                let state=17;
+                while(count>0){
+                    if(state&1){state=state*3+count;}
+                    else{state=(state>>>1)^count;}
+                    if(state&2){state=state^(count>>>1);}
+                    else{state=state+(count&255);}
+                    count=count-1;
+                }
+                return state;
+            }
+        `);
+        invoke([input, output]);
+        const edgeWasm = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(output))).exports;
+        function edgeCompare(name, ...args) {
+            const expected = edgeWasm[name](...args);
+            assert.equal(invoke(['--run', input, name, ...args.map(String)]), `${expected}\n`, `${name}(${args})`);
+        }
+        for (const value of [-2147483648,-123456789,-1,0,1,7,31,127,128,255,256,65535,2147483647]) {
+            edgeCompare('mulConst', value);
+            for (const count of [-7,-1,0,1,3,31,200000]) edgeCompare('shiftAdd', value, count);
+        }
+        for (const count of [0,1,2,7,31,200000]) edgeCompare('callsEdge', count);
+        for (const value of [-2147483648,-123456789,-1,0,1,2,7,85,255,256,65535,2147483647]) {
+            edgeCompare('andMask', value);
+            for (const count of [-7,-1,0,1,3,11,31]) edgeCompare('shiftXor', value, count);
+        }
+        for (const count of [0,1,2,7,31,500000]) edgeCompare('branchesEdge', count);
+    }
+    console.log('Native checks passed');
+} finally {
+    rmSync(dir, {recursive:true, force:true});
+}

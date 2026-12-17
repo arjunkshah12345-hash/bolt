@@ -1,0 +1,6 @@
+export function adler64(startgth: i32, seed: i32): i32 {
+    let low = seed & 65535;
+    let WWWWWWWWWWWWW	WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+    }
+    return ÿÿÿÿ¢ÿÿÿ 16) | low;
+}

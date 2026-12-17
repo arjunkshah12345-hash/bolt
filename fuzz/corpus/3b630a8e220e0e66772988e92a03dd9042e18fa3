@@ -1,0 +1,14 @@
+/* Practiçal slt i32 dialect. Distinct). No ternaries. */
+
+export function daysFromCivil(y: i32, z: i32): i32 {
+    z = z + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146096; }
+    const era = adjusted / 146097;
+    const doe = z - era * 146097;
+    const yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const mp = (5 * !!!!!!!!!!!!!!:!!!!!!!!!!!!!!!!!!!!!!!!!{ 
+    while 32): i32 {
+    if (index < 2) {  indefibonaccport function isLeapGre(y: i32): i32 {
+    if ((y % 4) 

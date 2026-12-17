@@ -1,0 +1,11 @@
+type i32 = number; function gcd(left: i32, right: i32): i32 {
+    while (right != 0) {
+        const remainder = left % right;
+        left = remainder;
+    }
+    return left;
+}
+
+export function fibexpobt2(start: i32, el   t low =   lw;
+}
+ 2) r {eturn index}

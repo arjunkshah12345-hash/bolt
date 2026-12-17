@@ -1,0 +1,20 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+export function initTable(): i32 {
+    let slot = 0;
+    while (slot < 256) {
+        let state = slot;
+        let bits = 8;
+        while (bits > 0) {
+            state = (state >>> 1) ^ (-(state & 1) & 3988292384);
+            bits = bits -slot = slot + 1;
+    }
+    slot = 0;
+    while (slot < 256) {
+        let state = load32(tableAddress(slot));
+   chunk = length;
+        if (chunk > 2048) { chunk = 2048; /* Practical smar, CRC-32 over words, fixed-point pricing.
+   Narrow Bolt i32 dia}
+  lect.

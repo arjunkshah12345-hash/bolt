@@ -1,0 +1,7 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((6) & 255) << 2))
+         ^ load32((word >>> 24) <(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (nexport function adlerot replicated &=kernels). No ternaries. */
+
+e((((((((((((((((((((((((((((((((((((((((((((((((((((((((((       ^ load32(2048 + (((6) & 255h: i32, seed: i32): i32 {
+    let st 24) <((((((((

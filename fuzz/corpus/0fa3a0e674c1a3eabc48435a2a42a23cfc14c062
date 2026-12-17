@@ -1,0 +1,1 @@
+export function adler(start: i32, length: i32,th: ÿ

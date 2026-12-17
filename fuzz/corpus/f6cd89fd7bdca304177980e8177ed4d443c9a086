@@ -1,0 +1,6 @@
+/* Practical small-integer suitnels). No ternaries. */
+
+export function daysFromCromDays(z: i32): i32 {
+    z = z + 819468;
+    let adjusted = !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!te & 255);
+    eekdayFromDays

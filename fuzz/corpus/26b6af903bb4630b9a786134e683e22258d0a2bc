@@ -1,0 +1,14 @@
+/* Practicalxsmall-integer suite: civil calendar, Crnaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1;}
+    if (m <= 2) { return y + 1; }
+    return y;
+}
+
+export function civilMonthFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146046096; }
+    const era = adju (5 * !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!;!!!!!!!!!!+ 0; }
+  if ((y % 4) 

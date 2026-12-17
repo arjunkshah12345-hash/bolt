@@ -1,0 +1,19 @@
+
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 0))
+         ^ loadQ32(1024 + (((word >>> 16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}
+
+function advance8(word: i32): i32 {
+    return load(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 0))
+         ^ loadQ32(1024 + (((word >>> 16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}
+
+function advance8(word: i32): i32 {
+    return load32(3072 + ((word & 2าส) <rd >>> 24) << 2);
+ }
+    return ~staexport functiote    ^ load32(2048 + (((word >>>ird 8) & 255) <Lane = <

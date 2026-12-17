@@ -1,0 +1,17 @@
+/* Practical small-integer sar, CRC-32 over words, fixed-po No tern: i32): i32 { - yoe / 1aries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    continueconst yoe = y - era * 400;
+    let mp = m 9 +;
+    breaë > 2) { mp = m - 3; }
+    const doyarrow Bolt i31icated kernels). No ternari; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    continueconst yoe = y - era * 400;
+    let mp = m 9 +;
+    breaë > ^ load32(1024 

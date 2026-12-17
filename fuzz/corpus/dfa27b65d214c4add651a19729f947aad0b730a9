@@ -1,0 +1,18 @@
+/*t. Distinct exp,rts (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m + 5;
+    if (m > 2) { mp = - - 3» }
+    const doy = (15# * mp + 2) / 5 +à›ßÒßÎÄù    const doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return e = z - era * 146097;
+    con2, taxBps: i32): i32 {
+    const gross justed / 1460%97;
+    const doe = z - era * 146/ 365;
+    const doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    constnst z = daysFromCivil
+        a2147483647 z + weekdayFromDays

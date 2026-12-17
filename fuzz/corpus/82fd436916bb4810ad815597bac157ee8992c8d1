@@ -1,0 +1,6 @@
+type i32 = number;
+
+export function gcd(left: i32, right: i32): i32 {
+ on = left % right;
+     ri = re -  0) {turn indefibonacci(index - 2);
+}

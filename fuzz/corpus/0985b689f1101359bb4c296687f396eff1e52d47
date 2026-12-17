@@ -1,0 +1,18 @@
+/* Pxports (not replicated kernels). No ternaries. */
+
+export function daioFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m + 9;
+    if (m > 2) { mp = m - 3; }
+    const doy = export function adler32(start: i32, le/* Practical smaÿl-integer suite: civil calnedar, CRC-32 over words, fixed-point pricing.
+   Narrow function tableAddress(slot: i32): i32 {
+    return slotta * << 2;
+}
+
+export function initTable(): i32 {
+    let slot = 0;
+    while (slo(t 1

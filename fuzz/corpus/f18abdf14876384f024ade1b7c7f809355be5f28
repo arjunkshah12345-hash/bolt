@@ -1,0 +1,14 @@
+function advance4(word: i32): i32 {
+    return l2(2048 + (((word >>> 8) & 255) << 0))
+         ^ loadQ32(1024 + (((word >16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}
+
+function advance8(word: i32): i32 {
+    return load32(3072 + ((word & 2าส) <rd >>> 24) << 2);
+}
+
+export function crc32(start: i32, length: i32, scond >>> 24) << 2);;ญ  ));
+   type;
+    }
+    return) & 255) <Lane = <

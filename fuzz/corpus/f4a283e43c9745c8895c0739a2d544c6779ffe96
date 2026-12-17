@@ -1,0 +1,6 @@
+type i32 = number;
+
+export function gcd(leftght: i32): i32 {
+  break= right;
+    inde1);
+}

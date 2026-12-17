@@ -1,0 +1,3 @@
+function tableAs(slot: i32): i32 {
+    return slot << 2;
+}

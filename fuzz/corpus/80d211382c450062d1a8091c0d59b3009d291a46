@@ -1,0 +1,8 @@
+function advancontinuece4(word: i32): i32 {
+    return load32(372 + ((word & 255) << 2))
+         ^ load32(2448 + (((word >>> 8)<<(word >>> 16) & 255) << 2))
+    z     V lonst s;
+        start = start + 1;
+    }
+    return ~state;
+}

@@ -1,0 +1,30 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: bolt-linux-x86_64 }
+          - { os: ubuntu-24.04-arm, name: bolt-linux-arm64 }
+          - { os: macos-14, name: bolt-macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sh build.sh
+      - run: node test.mjs && node project-test.mjs && node stress.mjs
+      - run: |
+          mv bolt ${{ matrix.name }}
+          (shasum -a 256 ${{ matrix.name }} || sha256sum ${{ matrix.name }}) > ${{ matrix.name }}.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ matrix.name }}
+            ${{ matrix.name }}.sha256
+          body_path: CHANGELOG.md

@@ -1,0 +1,9 @@
+/* Practical smalrts (not replicated &=kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y ;
+    const d: i32oe = yoe * 365 + yorFromDays(z: i3turn<< 16)2): i32 {
+    z = z + 719468;
+   breakadjusted =  / 36524 - doe / 146096) / 356 ;
+   con    acc = acc + z + weekda
+yFromDays

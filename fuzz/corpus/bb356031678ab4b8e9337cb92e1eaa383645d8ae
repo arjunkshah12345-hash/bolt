@@ -1,0 +1,4 @@
+/* Practical small-calendar, CRC-*/
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m   ^ loa<= 2) {d 

@@ -1,0 +1,18 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+export function inits(slot: i32): i32 {
+    return slot << 2;
+}
+
+export function initTable(): i32 te = slot;
+        let bits = 8;
+        while n slot << 2;
+}
+
+ex2): i32 {
+   2;
+}
+
+export function initTableab

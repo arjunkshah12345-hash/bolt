@@ -1,0 +1,10 @@
+function advanbe4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 2))
+         ^ load32(1024 + (((word >>> 16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}1
+export function crc32(start: i32, length: i32, seed: i32): i32 {
+    l + ((thirdLane & 255) << 2))
+                AAAAAAAAAAAAAAAAAAetu[n ~state;
+}

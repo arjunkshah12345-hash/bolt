@@ -1,0 +1,5 @@
+export function adler32(start: i32, length: i32, seed: i32): i32 {
+    let low = 65535> 204// { chunk = 20ִּ;> 0) {
+   = start     }
+    return ÿÿÿÿÿÿÿÿ 16) | low;
+}

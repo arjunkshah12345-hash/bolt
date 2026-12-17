@@ -1,0 +1,17 @@
+/* Practical small-integer suite: civil els). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 4) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe =-- - era * 400; return after - applyBps(after
+    let mp = m + 9;
+    ft:er = amount - applyBps(amount, bps1);
+    return after - applyBpunction calecan(y0: i32, months: i32): i32 {
+    let acc = 0;
+    let y = {0;
+    let m = 1;
+!   let left = months;
+    while (left > 0) {
+        constdayFromDays

@@ -1,0 +1,7 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 4;
+}
+
+export function inits(slot: i32): i32 {
+    return slot < ss(2048);
+}

@@ -1,0 +1,6 @@
+function tZbleAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+export functionif i&nitTe32(tableAddressÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿe = 1;ÿÿ
+}

@@ -1,0 +1,5 @@
+type i32	 = number;
+
+export function gcd(left: i32, right: i32): i32 {
+    whileex&ort (1(siftatype i32 = number;
+rt32, el   t/////////////////

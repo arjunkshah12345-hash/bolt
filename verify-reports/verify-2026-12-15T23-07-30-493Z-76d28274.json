@@ -1,0 +1,109 @@
+{
+  "kind": "bolt-verify-local",
+  "createdAt": "2026-12-15T23:07:30.498Z",
+  "reportPath": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/verify-reports/verify-2026-12-15T23-07-30-493Z-76d28274.json",
+  "worldClassGates": [
+    "G15",
+    "G16"
+  ],
+  "suite": "full",
+  "bolt": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/bolt",
+  "compilerSha256": "f9970d480927b529772db1c9e070c2b0d113cd955778780f0b3a51d86b6abdba",
+  "sourceHashes": {
+    "bolt.c": "d672dc1d330c2f2697b46c0fb151e93c9ccd1e023192f66e3808b1ceb62b4d2f",
+    "build.sh": "db1bafdb494bcfd253b438bb2023e385478aeb1ba6afa7ff9d2e795b204ffd05",
+    "example.ts": "01be6b3f56069413c610128a6d3aa74388350c25e2115311b829f9573f035cd8",
+    "native.h": "6298166652e59838cededb55a45ae52574cfa8e3e491878a91192a0180617055",
+    "project.h": "c5c7c6f6ff19174af8b8ddee701f91a6010133b38a1aace8e82f7a76f7f2c7de",
+    "test.mjs": "4a29755e515662ba0236fedd2cb8d2ab82ff03ae8bd9991acc634c01dcbe5104",
+    "native-test.mjs": "da9e20c30ee446cd1bb1dfa1cace115f1cfa0bcd638315232ac58f435a847b13",
+    "project-test.mjs": "51e54c9995724d9e8748474377e138da04c62e6610ed9a4c16001aba6607ed77",
+    "stress.mjs": "24399f3f5c2af595078641eccf3e0b01f0e968478ca39382ca0b699016ed2bf7",
+    "incremental.mjs": "13876bc4a0694e046d791b2e0a2e69c734c11665ba2be0bf10c0d41351a960af"
+  },
+  "versions": {
+    "node": "v25.3.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osType": "darwin",
+    "zig": {
+      "available": false,
+      "reason": "no usable zig (set --zig or ZIG=). tried: /Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.tools/ziglang/zig: zig binary is empty (unusable; refuse python/xcrun stubs): /Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.tools/ziglang/zig; /tmp/ziglang-restore/ziglang/zig: missing /tmp/ziglang-restore/ziglang/zig"
+    }
+  },
+  "checks": [
+    {
+      "name": "required_sources",
+      "status": "pass",
+      "count": 10
+    },
+    {
+      "name": "compiler_binary",
+      "status": "pass",
+      "path": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/bolt",
+      "sha256": "f9970d480927b529772db1c9e070c2b0d113cd955778780f0b3a51d86b6abdba",
+      "size": 106808
+    },
+    {
+      "name": "smoke_example",
+      "status": "pass",
+      "wasmSha256": "c08d815db297daa948b7d1f69f0ee93d86afa417a95c5d7e3172524ce640dbb1",
+      "durationMs": 10
+    },
+    {
+      "name": "unit_test",
+      "script": "test.mjs",
+      "status": "pass",
+      "durationMs": 512,
+      "stdoutTail": "PASS: example, 30,000 arithmetic checks, large module, invalid input and output preservation"
+    },
+    {
+      "name": "native_test",
+      "script": "native-test.mjs",
+      "status": "pass",
+      "durationMs": 1962,
+      "stdoutTail": "Native checks passed"
+    },
+    {
+      "name": "project_test",
+      "script": "project-test.mjs",
+      "status": "pass",
+      "durationMs": 800,
+      "stdoutTail": "PASS: deterministic parallel linking, cross-file edits, diagnostics, memory traps, CRC-32 and Adler-32"
+    },
+    {
+      "name": "stress_test",
+      "script": "stress.mjs",
+      "status": "pass",
+      "durationMs": 1055,
+      "stdoutTail": "PASS: 100,000 generated expression checks\nPASS: 3000 mutations, 25 valid Wasm modules, 2975 diagnostics"
+    },
+    {
+      "name": "incremental_test",
+      "script": "incremental.mjs",
+      "status": "pass",
+      "durationMs": 1009,
+      "stdoutTail": "1 of 10000 changed, compile_ns: median 540000, p95 718000\n1 of 10000 changed, total_ns: median 1478000, p95 2226000\nFull in-memory rebuild: {\"functions\":10000,\"input_bytes\":927817,\"wasm_bytes\":290566,\"median_ns\":1993000,\"p95_ns\":2655000}"
+    },
+    {
+      "name": "diff_oracle",
+      "script": "diff-oracle.mjs",
+      "status": "pass",
+      "durationMs": 599,
+      "stdoutTail": "  },\n  \"command\": \"node diff-oracle.mjs --seed 3237998145 --cases 24 --inputs 4\"\n}"
+    }
+  ],
+  "summary": {
+    "failed": 0,
+    "skipped": 0,
+    "passed": 9,
+    "failureStatus": "pass",
+    "failedNames": []
+  },
+  "snapshot": null,
+  "notes": [
+    "No CI publishing; local report only.",
+    "Existing .tools/pre-speed* snapshots are never modified by this tool.",
+    "Heavy pair-bench / rivals / frontend benches are intentionally omitted."
+  ]
+}

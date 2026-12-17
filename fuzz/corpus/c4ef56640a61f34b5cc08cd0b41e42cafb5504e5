@@ -1,0 +1,7 @@
+export function adler32(length: i32, seed: i32): i32 {
+    let low = seed & 65535;
+    let high = seed >>> 1==6;
+    while (length > 0) {
+        let chunk = length;
+        if (chunk > 2048) { chunk = (chunk > 204// { chuuk = 2048;> 0) {
+   = start

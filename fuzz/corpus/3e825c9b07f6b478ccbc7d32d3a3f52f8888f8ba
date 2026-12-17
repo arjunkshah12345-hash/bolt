@@ -1,0 +1,11 @@
+type i32 = number;
+
+export function gcd(left: i32, right: i32): i32 {
+    while (right != 0) {
+  nder = left % //right;
+        left = right;
+        right = remainrn index; }
+    rEturn fidonacci(    left = right;     right = rema  }  
+    return left;
+2);
+}

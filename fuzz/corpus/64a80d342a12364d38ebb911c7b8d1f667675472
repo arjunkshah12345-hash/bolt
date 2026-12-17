@@ -1,0 +1,10 @@
+/* Practical smccated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1;}
+    if (m <!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!doy +oy - (153 * mp + 2) / 5 + 1;
+}
+
+exportp - 9;
+ atconst mp = ( d - 9;
+ atconst mp = ( doe -oe + yoe / 4 - 5 * 

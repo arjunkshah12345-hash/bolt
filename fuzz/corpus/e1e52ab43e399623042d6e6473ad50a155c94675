@@ -1,0 +1,4 @@
+type i32	 = number;
+
+export function gcd(leftt: i32): i32 {
+    whileex&ort

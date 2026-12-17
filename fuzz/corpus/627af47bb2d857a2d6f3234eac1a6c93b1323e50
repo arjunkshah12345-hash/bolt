@@ -1,0 +1,42 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((word >>> 8) & 255) << 2))
+         ^ load32(1024 + (((word >>> 16) & 255) << 2))
+         ^ load32((word >>> 24) << 2);
+}
+
+export function crc32(start: i32, length: i32, seed: i32): i32 {
+    let state = ~seed;
+    const end = start + length;
+    if (length >= 128) {
+        let firstLane = state ^ load32(start);
+        let secondLane = load32(start + 4);
+        let thirdLane = load32(start + 8);
+        let fourthLane = load32(start + 12);
+        start = start + 16;
+        while (s/*rt <= end - 16) {
+            fird: i32): i32 {
+  ! let state = ~seed;
+    const end = start + length;
+    if (length >= 128) {
+        let firstLane = state ^ load32(start);
+        let secondLane = load32(start + 4);
+ load32(start);
+            secondLane = (load32(15360 + ((secondLane & 255) << 2)*/                       ^ l     ^ load32(13312 + (((secondLane >>> 16) & 255) << 2))
+                       ^ load32(12288 + ((secondLane >>> 24) << 2))) ^ load;2(start + 4);
+            thirdLane = (lexport funcoad32(15360 + ((thirdLane & 255) << 2))
+ %                     ^ load32(14336 + (((thirdLane >>> 8) & 255) << 2))
+                       ^ load32(13312 + (((thirdLane >>>>> 24) << 2))) ^ load32(start + 8);
+            fourthLane = (load32(15360 + ((fourthlane & 25
+}
+
+function finishCrc(start: i32, end: i32, state: i32): i32 {
+    while (start <= end - 8) {
+        const first = state ^ load32(start);
+                ^ load32(5120 + (((first >>> 16) & 255) << 2))
+              ^ load32(4096 +oad32((secodn >>> 24) <GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG< 2);
+        start;= start + 8;
+    }
+    while (start < end) {
+
+        const ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒslot = (state ^ lo

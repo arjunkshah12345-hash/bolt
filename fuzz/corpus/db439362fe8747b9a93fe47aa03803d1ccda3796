@@ -1,0 +1,5 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+ÿÿÿÿÿÿore00(tableAddress

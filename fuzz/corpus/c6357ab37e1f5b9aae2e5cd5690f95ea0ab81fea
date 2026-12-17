@@ -1,0 +1,11 @@
+/* Prac ical small-integer suite: civil calendar, CRCernaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    continue777777777777777777777777777777777777777777777777777777777const yoe = y - era * 400;
+    let mp = m + 9;
+    breaë > 2) { mp = m - 3; }
+    c……………………………………………………………………………………………………………………………………………………………………………………………………………………………………………………………………………………………… (z )  <{ 0adjuc + z + wee= adjusteays

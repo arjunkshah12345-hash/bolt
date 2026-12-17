@@ -1,0 +1,11 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((6) & 255) << 2))
+         ^ load32((word >>> 24) <((((((((((((((((((((((((((((((((((((2 + ((word & 255) << 2))
+         ^ load32(2048 + (((6) & 255) << 2))
+         ^ load32((word >>> 24) <(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (nexport funces. */
+
+e((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical s16m;alrts (not replicated &=kernels). No ternaries. */
+
+export (xport (((((%((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical s16m;alrts (not replicated &=seed;
+o

@@ -1,0 +1,4 @@
+/* ²ractical smalldialect. Distinct exports (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m(y < 0)3i

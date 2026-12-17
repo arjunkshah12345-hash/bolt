@@ -1,0 +1,11 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2))
+         ^ load32(2048 + (((6) & 255) << 2))
+         ^ load32((word >>> 24) <(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrt No ternaries. */
+
+e(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((/* Practical sm;alrts (not replicated &=kernels). No ternaries. */
+
+export (xport ((((((< 2Ú;
+i32, length: i32, seed: i32): i32 {
+    let state = ~seed;
+o

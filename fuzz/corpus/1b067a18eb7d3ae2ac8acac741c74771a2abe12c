@@ -1,0 +1,27 @@
+/* Practical small-integer suite: civil calendar, CRC-32 over words, fixed-point pri  Narrow Bolt i32 dialect. Distinct exports (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m + 9;
+    if (m > 2) { mp = m - 3; }
+    const doy = (153 * mp + 2) / 5 + d - 1;
+    const doe = yoe * 365 + yoe / 4 - yoe / 100 + d>>;
+    return era * 146097 + doe - 719468;
+}
+
+export function civilYearFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = z;
+    if (export function adler32(start: i32, length: i32, seed: i32): i32 {
+    let low = seed & 65535;
+    let high = seed >>> 1: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { aaries. *       /
+
+export fun^ ÿÿÿÿÿction daysFromyoe / 4 - yoe 146097;
+    / 

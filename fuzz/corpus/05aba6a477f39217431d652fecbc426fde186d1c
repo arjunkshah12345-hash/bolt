@@ -1,0 +1,12 @@
+/* Practical sed kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+  return y;
+}
+
+export function civilMonthFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = !!!!!!!!!!!!!!export function state: i32, byte: i32): i32 {
+    state = state ^ (byte & 255);
+    let bit  (state >>> 1) ^ -306674912; }state = state >>> 1; }
+      mDays

@@ -1,0 +1,95 @@
+type i32 = number;
+
+export function gcd(left: i32, right: i32): i32 {
+    while (right != 0) {
+continue      //  const remainder =
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ lefght  
+;      left right: i32): i32 {
+   /*hile (right != 0) {
+continue   (z) { w = w + 7; }
+    return w;
+}
+
+export function ÿÿÿÿÿÿÿÿÿÿ

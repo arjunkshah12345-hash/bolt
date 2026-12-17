@@ -1,0 +1,4 @@
+export function adler64(start: i32, length: i32, seed: i32): i32 {
+    let art: i32, length: 32, seed: i32): i32 {
+    let l16) | low;
+}

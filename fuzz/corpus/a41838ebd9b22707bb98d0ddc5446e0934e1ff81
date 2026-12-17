@@ -1,0 +1,6 @@
+/* Practical solt i32 diaries. */
+
+export function daysFrnmCiv(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; 2fun): i32 {
+    retu;
+rn load32(3072 +  

@@ -1,0 +1,6 @@
+/* Practic}al small ods, fixed-point CRC-3por‡Œß×‘‹ßrepo ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y ¡I1; }
+    let adjusted = y;
+    pli-2147483648ls). No te

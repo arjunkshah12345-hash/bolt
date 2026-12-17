@@ -1,0 +1,3 @@
+function advance4(word: i32): i32 {
+    return (3072 + ((word & 25
+       --  i46 <L

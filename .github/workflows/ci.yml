@@ -1,0 +1,70 @@
+name: ci
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 6 * * *'   # nightly: longer fuzz run
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: linux x86_64 (gcc + clang)
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: CC=${{ matrix.cc }} sh build.sh
+      - run: node test.mjs
+      - run: node project-test.mjs
+      - run: node stress.mjs
+      - run: node incremental.mjs
+      - run: node diff-oracle.mjs --seed 3237998145
+
+  sanitizers:
+    name: linux ASan+UBSan + fuzz
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: build sanitized bolt
+        run: clang -std=c11 -O1 -g -pthread -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all bolt.c -o bolt
+      - run: node test.mjs
+      - run: node project-test.mjs
+      - run: node stress.mjs
+      - run: node incremental.mjs
+      - name: fuzz regressions must stay clean
+        run: |
+          clang -std=c11 -O1 -g -pthread -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all fuzz/libfuzzer.c -o bolt-libfuzzer
+          ./bolt-libfuzzer -runs=0 fuzz/seeds fuzz/regressions
+      - name: fuzz (5 min on push, 30 min nightly)
+        run: |
+          budget=300; [ "${{ github.event_name }}" = schedule ] && budget=1800
+          mkdir -p corpus crashes
+          ./bolt-libfuzzer -dict=fuzz/bolt.dict -max_len=4096 -timeout=5 -close_fd_mask=2 \
+            -artifact_prefix=crashes/ -max_total_time=$budget corpus fuzz/seeds fuzz/regressions
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: fuzz-crashes, path: crashes/ }
+
+  macos:
+    name: macos arm64 (native JIT)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sh build.sh
+      - run: node test.mjs
+      - run: node native-test.mjs
+      - run: node project-test.mjs
+      - run: node stress.mjs
+      - run: node incremental.mjs
+      - run: node diff-oracle.mjs --seed 3237998145
+      - run: node diff-oracle.mjs --seed 3237998145 --probes-only
+      - run: shasum -a 256 bolt

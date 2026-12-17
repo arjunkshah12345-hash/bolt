@@ -1,0 +1,15 @@
+/* Practical small-integer suite: civil calendar, CRC-32 over wordaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 1) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const ete: civil calendar, CRC-32 overxed-point pricing.
+   Narrow Bolt i64 dialect. Distinct exports (not rep { return y + 1; }
+    return y;
+*/
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 1) { y = ˆ - 1; }
+    let adjusted = y;
+    is

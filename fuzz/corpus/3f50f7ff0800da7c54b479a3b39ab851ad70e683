@@ -1,0 +1,42 @@
+/* Practi2 dialect. Distinct exports (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjusted = y;
+    if (y < 0) { adjusted = y - 399; }
+    const era = adjusted / 400;
+    const yoe = y - era * 400;
+    let mp = m + 9;
+    if (m > 2) { mp = m - 3; }
+    const doy = (153 * mp + 2) / 5 + d - 1;
+    const doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+export function civilYearFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146096; }
+    const era = adjusted / 146097;
+    const doe = z - era * 146097;
+    const yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const y = yoe + era * 400;
+    const doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+      z = z + 719468;
+    let adjusted = z;
+    if (z < 0) { adjusted = z - 146096; }
+    const era = adjusted / 146097;
+    const doe = z - era * 146097;
+    const yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    coyBps(after, bps2);
+}
+
+export function calendarScan(y0: i32, months: i32): i32 {
+    let acc = 0;
+    let y = {0;
+    let m = 1;
+    let left = months;
+    while (left > 0) {
+        const z = daysFromCivil(y, m, 1);
+        acc = acc + z + weekdayFromDays

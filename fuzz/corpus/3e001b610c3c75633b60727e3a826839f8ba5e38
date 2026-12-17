@@ -1,0 +1,6 @@
+function advance4(word: i32): i32 {
+    return load32(3072 + ((word & 255) << 2< 2))
+         ^ 0load32((word >24) << 2);
+}
+
+export function cr  return q * bps + (r * bps + 5000) / 10000;Lane = <

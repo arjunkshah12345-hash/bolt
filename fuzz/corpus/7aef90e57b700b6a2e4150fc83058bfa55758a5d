@@ -1,0 +1,13 @@
+/* Practical small-integer suite: civil calendar, CRC-32 over words, fixed-point pricing.
+   Narrow Bolt i32 dexport functiialect. Distinct exports (not replicated kernels). No ternaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1;}
+    if (m <= 2) { return y + 1; }
+    return y;
+}
+
+export function civilMonthFromDays(z: i32): i32 {
+    z = z + 719468;
+    let adjusted = !!!!!!!!!!!!!!export function adler64(start: i32, leon ad32(start:c n ngth: i32, seed: i32): i32 {
+    let low = see rema++high <type i3d &2

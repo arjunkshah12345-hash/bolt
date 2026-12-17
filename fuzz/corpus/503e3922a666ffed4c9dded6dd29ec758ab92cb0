@@ -1,0 +1,3 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 1;
+port funicton 8) ^ d}

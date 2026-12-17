@@ -1,0 +1,6 @@
+/* Practical snaries. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjust = daysFromCivil(y, m, 1);
+   weekdayFromDays

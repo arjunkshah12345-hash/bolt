@@ -1,0 +1,94 @@
+{
+  "header": {
+    "host": "darwin arm64 Apple M4",
+    "node": "v25.3.0",
+    "rounds": 7,
+    "bolt": "./bolt",
+    "rustc": "/Users/arjunkshah21/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc",
+    "zig": ".toolchain-private/ziglang-0.17.1/extract/ziglang/zig",
+    "bun": "/Users/arjunkshah21/.bun/bin/bun"
+  },
+  "rows": [
+    {
+      "corpus": "app-suite",
+      "tool": "Bolt",
+      "output": "Wasm",
+      "medianRssMiB": 1.4,
+      "maxRssMiB": 1.4,
+      "medianWallMs": 10.36,
+      "bytes": 1544
+    },
+    {
+      "corpus": "app-suite",
+      "tool": "rustc",
+      "output": "Wasm",
+      "medianRssMiB": 80.1,
+      "maxRssMiB": 80.5,
+      "medianWallMs": 123.44,
+      "bytes": 11572
+    },
+    {
+      "corpus": "app-suite",
+      "tool": "rustc -O",
+      "output": "Wasm",
+      "medianRssMiB": 86.4,
+      "maxRssMiB": 86.5,
+      "medianWallMs": 178.14,
+      "bytes": 3522
+    },
+    {
+      "corpus": "app-suite",
+      "tool": "zig cc -O2",
+      "output": "Wasm",
+      "medianRssMiB": 35.7,
+      "maxRssMiB": 35.8,
+      "medianWallMs": 168.38,
+      "bytes": 11918
+    },
+    {
+      "corpus": "app-suite",
+      "tool": "bun build",
+      "output": "JS (not same-target)",
+      "medianRssMiB": 12.6,
+      "maxRssMiB": 12.8,
+      "medianWallMs": 16.47,
+      "bytes": 4199
+    },
+    {
+      "corpus": "large-4000",
+      "tool": "Bolt",
+      "output": "Wasm",
+      "medianRssMiB": 3,
+      "maxRssMiB": 3,
+      "medianWallMs": 11.24,
+      "bytes": 312069
+    },
+    {
+      "corpus": "large-4000",
+      "tool": "rustc",
+      "output": "Wasm",
+      "medianRssMiB": 347.3,
+      "maxRssMiB": 350.2,
+      "medianWallMs": 2705.24,
+      "bytes": 815657
+    },
+    {
+      "corpus": "large-4000",
+      "tool": "rustc -O",
+      "output": "Wasm",
+      "medianRssMiB": 1168.2,
+      "maxRssMiB": 1177.3,
+      "medianWallMs": 72824.55,
+      "bytes": 3346589
+    },
+    {
+      "corpus": "large-4000",
+      "tool": "bun build",
+      "output": "JS (not same-target)",
+      "medianRssMiB": 39.2,
+      "maxRssMiB": 39.4,
+      "medianWallMs": 52.71,
+      "bytes": 647363
+    }
+  ]
+}

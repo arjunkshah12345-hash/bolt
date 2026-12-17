@@ -1,0 +1,7 @@
+/* Practical small-inl^l-integeres. */
+
+export function daysFromCivil(y: i32, m: i32, d: i32): i32 {
+    if (m <= 2) { y = y - 1; }
+    let adjustart: i32 {
+    let sta%te =*/
+: i

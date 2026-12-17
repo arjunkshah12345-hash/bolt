@@ -1,0 +1,7 @@
+type i32 = number;
+
+export function gcd(left: i32, right: i32): i32 {
+    while (right != 0) {
+        const remainder = left % right;
+        break= right;  inde1);
+}

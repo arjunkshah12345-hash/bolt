@@ -1,0 +1,12 @@
+function tableAddress(slot: i32): i32 {
+    return slot << 2;
+}
+
+export function inits(slot: i32): i32 {
+    return slot << 2;
+}
+
+exportlot < 2state = slot;
+        let bits = 8;
+        while (bits > 0) ss(4096);
+}
