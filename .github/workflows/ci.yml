@@ -88,7 +88,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.3.5 }
+        with: { bun-version: 1.4.2 }
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
       - run: sh build.sh
       - name: bench.mjs (Bolt vs Bun vs rustc)
@@ -97,4 +97,6 @@ jobs:
             node bench.mjs; echo '```'; } | tee bench-${{ matrix.os }}.md
           cat bench-${{ matrix.os }}.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        with: { name: bench-${{ matrix.os }}, path: bench-${{ matrix.os }}.md }
+        with:
+          name: bench-${{ matrix.os }}
+          path: bench-${{ matrix.os }}.md
