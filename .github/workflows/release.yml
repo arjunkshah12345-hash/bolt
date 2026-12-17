@@ -11,7 +11,7 @@ jobs:
         include:
           - { os: ubuntu-24.04, name: bolt-linux-x86_64 }
           - { os: ubuntu-24.04-arm, name: bolt-linux-arm64 }
-          - { os: macos-14, name: bolt-macos-arm64 }
+          - { os: macos-15, name: bolt-macos-arm64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

@@ -73,3 +73,28 @@ jobs:
       - run: node diff-oracle.mjs --seed 3237998145
       - run: node diff-oracle.mjs --seed 3237998145 --probes-only
       - run: shasum -a 256 bolt
+
+  bench:
+    # Pinned benchmark smoke on independent hosted hardware (G8/G15). Results are
+    # correctness-checked by bench.mjs and published in the job summary + artifact.
+    name: bench smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.5 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: sh build.sh
+      - name: bench.mjs (Bolt vs Bun vs rustc)
+        run: |
+          { echo "### ${{ matrix.os }} ($(uname -m))"; echo '```'; uname -a; node --version; bun --version; rustc -V;
+            node bench.mjs; echo '```'; } | tee bench-${{ matrix.os }}.md
+          cat bench-${{ matrix.os }}.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: bench-${{ matrix.os }}, path: bench-${{ matrix.os }}.md }
