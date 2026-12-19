@@ -211,6 +211,19 @@ export function ret():i32{\r\nreturn 9;\r\n}`);
         'export function f(x:i32):i32{return x===;}',
     ]) compile(text, false);
     assert.deepEqual(readFileSync(output), priorClimb);
+    // TypeScript trailing commas (emitted by Prettier/Biome when wrapping) are accepted once.
+    const trailing = compile(`export function f(
+        a: i32,
+        b: i32,
+    ): i32 { return g(a, b,) + g(b, a,); }
+    function g(x: i32, y: i32,): i32 { return x * 10 + y; }`);
+    assert.equal(trailing.f(1, 2), 12 + 21);
+    for (const text of [
+        'export function f(,):i32{return 1;}',
+        'export function f(a:i32,,):i32{return a;}',
+        'export function f(a:i32):i32{return f(a,,);}',
+        'export function f(a:i32):i32{return f(,);}',
+    ]) compile(text, false);
     console.log('PASS: example, 30,000 arithmetic checks, large module, invalid input and output preservation');
 } finally {
     rmSync(dir, {recursive:true, force:true});
