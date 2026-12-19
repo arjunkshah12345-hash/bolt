@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `bolt --fmt [--check] file.ts… | -`: canonical, comment-preserving formatter. It only changes whitespace between tokens, re-lexes its output before writing and refuses on any token or comment mismatch. Files are replaced atomically with permissions kept; unchanged files are not rewritten. `--check` exits 1 if any file would change; unlexable input exits 2.
+- `fmt-test.mjs` (run in CI) and `fmt-bench.mjs` with results in `bench-results/fmt.md`.
+
+### Changed
+- Trailing commas are accepted in parameter lists, call arguments and memory intrinsics, as TypeScript allows and as Prettier and Biome emit when wrapping. Output for existing programs is byte-identical.
+
+### Fixed
+- `build.sh` used `.tools/ziglang/zig` even when it was an empty placeholder, which exits 0 and builds nothing. Empty files are now skipped.
+
 ## 0.1.0 — 2026-12-17
 
 ### CI
