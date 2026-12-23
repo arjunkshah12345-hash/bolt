@@ -138,6 +138,23 @@ Formatting only changes whitespace between tokens. Before writing, Bolt re-lexes
 
 `node fmt-test.mjs` checks idempotence, that every repo source and fuzz input compiles to identical Wasm (or the identical diagnostic) after formatting, and that random whitespace changes format back to the same bytes. `node fmt-bench.mjs` compares against Prettier and Biome ([results](bench-results/fmt.md)); those tools parse all of TypeScript and wrap lines, so the comparison covers only this dialect.
 
+## Editor support
+
+`./bolt --lsp` is a Language Server Protocol server on stdin/stdout. It provides diagnostics as you type, formatting (the `--fmt` printer), document symbols, and hover and go to definition for functions, parameters and locals. Diagnostics come from the compiler itself, so the editor and the CLI always report the same error at the same place. Bolt stops at the first error, so each file has at most one diagnostic.
+
+For multi-file projects, put a `bolt.project` file in the project directory. It lists the same arguments as `bolt --project`: one source path per line, relative to the file, plus an optional `--memory` line. `#` starts a comment. The server links every listed file, with open buffers taking precedence over disk, so cross-file calls resolve and link errors appear in the file that caused them. `checksums/` and `corpus/hashes/` include one. A file outside any project is checked exactly as `bolt file.ts out.wasm` compiles it.
+
+Any LSP client works. In Neovim 0.9 or later:
+
+```lua
+vim.api.nvim_create_autocmd('FileType', {pattern = 'typescript', callback = function()
+  vim.lsp.start({name = 'bolt', cmd = {'/path/to/bolt', '--lsp'},
+                 root_dir = vim.fs.dirname(vim.fs.find({'bolt.project', '.git'}, {upward = true})[1])})
+end})
+```
+
+`node lsp-test.mjs` checks the protocol, edits, UTF-16 positions, projects, formatting and navigation, and that every repo source and valid-UTF-8 fuzz input gets the same diagnostic from the server as from the CLI. `node ide-smoke.mjs` drives the server from headless Neovim (`editors/nvim-smoke.lua`): diagnostics across files, clearing on edit, formatting, hover, definition and symbols. Both run in CI.
+
 ## Language
 
 - Optional `type i32 = number;` header for TypeScript tools. Bolt always uses signed 32-bit integers, **not** JavaScript number semantics.
