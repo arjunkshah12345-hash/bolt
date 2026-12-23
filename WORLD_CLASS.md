@@ -134,7 +134,7 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Compile and execute never mixed in one “fastest” headline; Node Wasm execute and native-host execute both checksummed; Bolt JIT vs rustc `-O` vs Bun runtime documented as different hosts |
-| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table): mixer 1.02×, branches 1.51×, helper calls 1.50×, recursive Fibonacci 1.71× slower. Not a runtime crown; closing this needs an optimizing backend (register allocation across calls, inlining beyond 24-byte leaves). |
+| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table): mixer 1.02×, branches 1.51×, helper calls 1.50×, recursive Fibonacci 1.71× slower. Those ratios predate loop rotation and liveness-aware call spills (Unreleased); the loop kernels now match clang `-O3`'s instruction shape, but numbers are not re-measured on a quiet machine. Fibonacci stays behind because LLVM rewrites `f(n-1)+f(n-2)` into one call plus a loop with callee-saved registers. An in-memory accumulator version was tried and ran about 20% slower, so it was dropped. Not a runtime crown; closing this needs callee-saved registers across calls. |
 | **Commands** | `node rivals.mjs`; `node native-bench.mjs --host`; `node native-bench.mjs --rust`; `./bolt --bench-run example.ts fibonacci 25` |
 | **Evidence** | COMPARISON same-host native + rivals execute tables (**HISTORICAL**); README native measurements |
 | **Dependencies** | Bun; rustc; macOS ARM64 for Bolt JIT |
@@ -258,7 +258,7 @@
 | --- | --- | --- |
 | **G7** | Runtime not won vs `rustc -O` on every kernel | [G7](#g7-runtime-metrics-separate-from-compile) |
 | **G13** | Narrow i32 dialect, not a general language | [G13](#g13-language-features) |
-| **G4 scale** | Real-code corpus is 4 KB, not a large codebase | [G4](#g4-real-corpora) |
+| **G4 scale** | Real-code corpus is 26.8 KB, not a large codebase | [G4](#g4-real-corpora) |
 
 Closed: G3, G6, G10, G11 (compiler path), G12, G14, plus G8 and G15 on hosted CI. Even so, these support a **compile-speed and memory** claim only, not an overall or runtime “world-class” claim.
 
