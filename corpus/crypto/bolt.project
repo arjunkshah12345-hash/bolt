@@ -1,0 +1,8 @@
+# Sources for `bolt --project`; also read by `bolt --lsp`.
+--memory
+blake2s.ts
+chacha20.ts
+common.ts
+md5.ts
+sha1.ts
+sha256.ts

@@ -203,7 +203,7 @@ try {
     eq(await project(changeDoc, b, bText), [[], []]);
 
     // The repo's own projects are clean.
-    for (const file of ['checksums/crc.ts', 'corpus/hashes/murmur3.ts']) {
+    for (const file of ['checksums/crc.ts', 'corpus/hashes/murmur3.ts', 'corpus/crypto/blake2s.ts']) {
         eq(await client.open(resolve(file), readFileSync(file, 'utf8')), [], `${file} via bolt.project`);
     }
 

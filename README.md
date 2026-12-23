@@ -142,7 +142,7 @@ Formatting only changes whitespace between tokens. Before writing, Bolt re-lexes
 
 `./bolt --lsp` is a Language Server Protocol server on stdin/stdout. It provides diagnostics as you type, formatting (the `--fmt` printer), document symbols, and hover and go to definition for functions, parameters and locals. Diagnostics come from the compiler itself, so the editor and the CLI always report the same error at the same place. Bolt stops at the first error, so each file has at most one diagnostic.
 
-For multi-file projects, put a `bolt.project` file in the project directory. It lists the same arguments as `bolt --project`: one source path per line, relative to the file, plus an optional `--memory` line. `#` starts a comment. The server links every listed file, with open buffers taking precedence over disk, so cross-file calls resolve and link errors appear in the file that caused them. `checksums/` and `corpus/hashes/` include one. A file outside any project is checked exactly as `bolt file.ts out.wasm` compiles it.
+For multi-file projects, put a `bolt.project` file in the project directory. It lists the same arguments as `bolt --project`: one source path per line, relative to the file, plus an optional `--memory` line. `#` starts a comment. The server links every listed file, with open buffers taking precedence over disk, so cross-file calls resolve and link errors appear in the file that caused them. `checksums/`, `corpus/hashes/` and `corpus/crypto/` include one. A file outside any project is checked exactly as `bolt file.ts out.wasm` compiles it.
 
 Any LSP client works. In Neovim 0.9 or later:
 

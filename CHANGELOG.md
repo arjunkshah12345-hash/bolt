@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `corpus/crypto/`: SHA-256, SHA-1, MD5, BLAKE2s-256 and ChaCha20 transcribed from FIPS 180-4 and RFCs 1321, 7693 and 8439 as a 6-file `--project --memory` build (22.5 KB). `corpus/crypto-check.mjs` checks published vectors and 1,040 random inputs against OpenSSL; it and `corpus/hashes-check.mjs` now run in CI.
 - `bolt --lsp`: Language Server Protocol server. Diagnostics come from the compiler itself, plus formatting, document symbols, hover and go to definition. A `bolt.project` file (the same arguments as `bolt --project`) links multi-file projects in the editor; `checksums/` and `corpus/hashes/` ship one.
 - `lsp-test.mjs` and `ide-smoke.mjs` (headless Neovim), both in CI.
 - `bolt --fmt [--check] file.ts… | -`: canonical, comment-preserving formatter. It only changes whitespace between tokens, re-lexes its output before writing and refuses on any token or comment mismatch. Files are replaced atomically with permissions kept; unchanged files are not rewritten. `--check` exits 1 if any file would change; unlexable input exits 2.
