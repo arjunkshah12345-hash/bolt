@@ -18,12 +18,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq neovim
       - run: CC=${{ matrix.cc }} sh build.sh
       - run: node test.mjs
       - run: node project-test.mjs
       - run: node fmt-test.mjs
+      - run: node lsp-test.mjs
       - run: node stress.mjs
       - run: node incremental.mjs
+      - run: node ide-smoke.mjs
       - run: node diff-oracle.mjs --seed 3237998145
 
   sanitizers:
@@ -42,6 +45,7 @@ jobs:
       - run: node test.mjs
       - run: node project-test.mjs
       - run: node fmt-test.mjs
+      - run: node lsp-test.mjs
       - run: node stress.mjs
       - run: node incremental.mjs
       - name: fuzz regressions must stay clean
@@ -71,6 +75,7 @@ jobs:
       - run: node native-test.mjs
       - run: node project-test.mjs
       - run: node fmt-test.mjs
+      - run: node lsp-test.mjs
       - run: node stress.mjs
       - run: node incremental.mjs
       - run: node diff-oracle.mjs --seed 3237998145

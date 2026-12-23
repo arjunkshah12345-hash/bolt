@@ -221,9 +221,9 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Formatter or style guide; editor/`--watch` protocol documented (exists); diagnostics stable; optional LSP; IDE smoke test |
-| **Status** | **PARTIAL** — formatter done (`--fmt`, token-preserving, in CI); `--watch` / `--watch-project` JSON protocol + stderr diagnostics; **no** LSP or IDE smoke test |
-| **Commands** | `./bolt --fmt [--check] file.ts…`; `node fmt-test.mjs`; `node fmt-bench.mjs`; `./bolt --watch input.ts output.wasm`; `./bolt --watch-project …` |
-| **Evidence** | README Formatting / Incremental / Parallel projects; `fmt-test.mjs` (1,003 checks: idempotence, identical Wasm or diagnostic for every repo source and fuzz input, whitespace-perturbation canonicality); `bench-results/fmt.md` |
+| **Status** | **PASS** — formatter (`--fmt`, token-preserving); LSP server (`--lsp`: diagnostics from the compiler itself, formatting, symbols, hover, definition, `bolt.project` multi-file linking); IDE smoke test in headless Neovim; `--watch` / `--watch-project` JSON protocol. All in CI. Diagnostic positions are stable: name errors point at the name, independent of declaration order. Not done: rename, completion, references; no packaged VS Code extension. |
+| **Commands** | `./bolt --lsp`; `node lsp-test.mjs`; `node ide-smoke.mjs`; `./bolt --fmt [--check] file.ts…`; `node fmt-test.mjs`; `node fmt-bench.mjs`; `./bolt --watch input.ts output.wasm`; `./bolt --watch-project …` |
+| **Evidence** | README Editor support / Formatting / Incremental / Parallel projects; `lsp-test.mjs` (1,923 checks; 384 inputs give the same diagnostic from the server as from the CLI); `ide-smoke.mjs` + `editors/nvim-smoke.lua`; `fmt-test.mjs` (1,003 checks: idempotence, identical Wasm or diagnostic for every repo source and fuzz input, whitespace-perturbation canonicality); `bench-results/fmt.md` |
 | **Dependencies** | LSP design if pursued |
 
 ---
@@ -258,10 +258,9 @@
 | --- | --- | --- |
 | **G7** | Runtime not won vs `rustc -O` on every kernel | [G7](#g7-runtime-metrics-separate-from-compile) |
 | **G13** | Narrow i32 dialect, not a general language | [G13](#g13-language-features) |
-| **G14** | No LSP or IDE smoke test (formatter done) | [G14](#g14-developer-tooling) |
 | **G4 scale** | Real-code corpus is 4 KB, not a large codebase | [G4](#g4-real-corpora) |
 
-Closed: G3, G6, G10, G11 (compiler path), G12, plus G8 and G15 on hosted CI. Even so, these support a **compile-speed and memory** claim only, not an overall or runtime “world-class” claim.
+Closed: G3, G6, G10, G11 (compiler path), G12, G14, plus G8 and G15 on hosted CI. Even so, these support a **compile-speed and memory** claim only, not an overall or runtime “world-class” claim.
 
 ---
 

@@ -1,0 +1,7 @@
+# Sources for `bolt --project`; also read by `bolt --lsp`.
+--memory
+bits.ts
+fnv1a.ts
+lookup3.ts
+murmur3.ts
+xxhash32.ts

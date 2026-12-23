@@ -3,10 +3,13 @@
 ## Unreleased
 
 ### Added
+- `bolt --lsp`: Language Server Protocol server. Diagnostics come from the compiler itself, plus formatting, document symbols, hover and go to definition. A `bolt.project` file (the same arguments as `bolt --project`) links multi-file projects in the editor; `checksums/` and `corpus/hashes/` ship one.
+- `lsp-test.mjs` and `ide-smoke.mjs` (headless Neovim), both in CI.
 - `bolt --fmt [--check] file.ts… | -`: canonical, comment-preserving formatter. It only changes whitespace between tokens, re-lexes its output before writing and refuses on any token or comment mismatch. Files are replaced atomically with permissions kept; unchanged files are not rewritten. `--check` exits 1 if any file would change; unlexable input exits 2.
 - `fmt-test.mjs` (run in CI) and `fmt-bench.mjs` with results in `bench-results/fmt.md`.
 
 ### Changed
+- Diagnostics for unknown, duplicate or immutable locals, calling a local, wrong argument count and duplicate or reserved function names now point at the name instead of the token after it. `wrong argument count` and `duplicate function` previously reported different positions depending on declaration order. Messages and emitted Wasm are unchanged.
 - Trailing commas are accepted in parameter lists, call arguments and memory intrinsics, as TypeScript allows and as Prettier and Biome emit when wrapping. Output for existing programs is byte-identical.
 
 ### Fixed

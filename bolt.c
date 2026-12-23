@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700  /* realpath (bolt --lsp) on glibc */
 #define _DARWIN_C_SOURCE
 #include <stdint.h>
 #include <unistd.h>
@@ -51,8 +52,9 @@ typedef struct {
     size_t reused;
     uint32_t ident_hash;
     const char *diag_message;
-    size_t diag_line, diag_column;
+    size_t diag_line, diag_column, diag_offset;
     int diag_errno;
+    int capturing;  /* --lsp: record the diagnostic and longjmp instead of printing */
 } Compiler;
 
 static uint64_t nanos(void) {
@@ -66,8 +68,9 @@ static _Noreturn void fail(Compiler *ctx, const char *message) {
     for (const char *scan = ctx->source; scan < ctx->cursor; scan++) {
         if (*scan == '\n') { line++; column = 1; } else column++;
     }
+    ctx->diag_offset = (size_t)(ctx->cursor - ctx->source);
     /* Deferred project workers buffer; project_build prints in manifest order. */
-    if (ctx->deferred) {
+    if (ctx->deferred || ctx->capturing) {
         ctx->diag_message = message;
         ctx->diag_line = line;
         ctx->diag_column = column;
@@ -76,6 +79,12 @@ static _Noreturn void fail(Compiler *ctx, const char *message) {
     fprintf(stderr, "%s:%zu:%zu: %s\n", ctx->path, line, column, message);
     if (ctx->watching) longjmp(ctx->recovery, 1);
     exit(1);
+}
+
+/* Name-related errors point at the name, so the position does not depend on what follows it. */
+static _Noreturn void fail_at(Compiler *ctx, Name name, const char *message) {
+    ctx->cursor = name.start;
+    fail(ctx, message);
 }
 
 static void *resize(void *ptr, size_t size) {
@@ -310,9 +319,9 @@ static Local *find_local(Compiler *ctx, Name name, uint32_t hash) {
 }
 
 static unsigned declare(Compiler *ctx, Name name, int writable, uint32_t hash) {
-    if (ctx->memory && memory_name(name)) fail(ctx, "reserved memory intrinsic");
-    if (ctx->slots == 1024) fail(ctx, "too many locals");
-    if (ctx->slots > LINEAR_LOCALS ? find_local_hashed(ctx, name, hash) : find_local(ctx, name, hash)) fail(ctx, "duplicate local");
+    if (ctx->memory && memory_name(name)) fail_at(ctx, name, "reserved memory intrinsic");
+    if (ctx->slots == 1024) fail_at(ctx, name, "too many locals");
+    if (ctx->slots > LINEAR_LOCALS ? find_local_hashed(ctx, name, hash) : find_local(ctx, name, hash)) fail_at(ctx, name, "duplicate local");
     ctx->locals[ctx->visible++] = (Local){name, ctx->slots, writable, hash};
     if (ctx->slots == LINEAR_LOCALS) {
         memset(ctx->local_heads, 0, sizeof ctx->local_heads);
@@ -355,7 +364,7 @@ static void primary(Compiler *ctx) {
         uint32_t hash = ctx->ident_hash;
         Local *local = find_local(ctx, name, hash);
         if (take(ctx, "(")) {
-            if (local) fail(ctx, "cannot call a local");
+            if (local) fail_at(ctx, name, "cannot call a local");
             unsigned args = 0;
             if (!take(ctx, ")")) {
                 do { expression(ctx, 1); args++; } while (take(ctx, ",") && *ctx->cursor != ')');  /* TS trailing comma */
@@ -374,11 +383,11 @@ static void primary(Compiler *ctx) {
                 append(&ctx->calls, &call, sizeof call);
             }
             if (resolved) {
-                if (fn->arity != args) fail(ctx, "wrong argument count");
+                if (fn->arity != args) fail_at(ctx, name, "wrong argument count");
                 leb(&ctx->body, fn->index);
             } else append(&ctx->body, "\x80\x80\x80\x80\0", 5);
         } else {
-            if (!local) fail(ctx, "unknown local");
+            if (!local) fail_at(ctx, name, "unknown local");
             byte(&ctx->body, 0x20); leb(&ctx->body, local->index);
         }
         return;
@@ -638,7 +647,7 @@ static int block(Compiler *ctx, int loop_distance) {
             if (fresh) leb(&ctx->body, declare(ctx, name, !immutable, hash));
             else {
                 Local *local = find_local(ctx, name, hash);
-                if (!local || !local->writable) fail(ctx, "expected mutable local");
+                if (!local || !local->writable) fail_at(ctx, name, "expected mutable local");
                 leb(&ctx->body, local->index);
             }
         }
@@ -659,7 +668,7 @@ static int block(Compiler *ctx, int loop_distance) {
 static void register_function(Compiler *ctx, Name name, unsigned params, int published, uint32_t hash) {
     if (ctx->deferred) {
         if (ctx->memory && (memory_name(name) || (published && same(name, (Name){"memory", 6}))))
-            fail(ctx, "reserved memory name");
+            fail_at(ctx, name, "reserved memory name");
         Declaration declaration = {name, hash, params, published};
         append(&ctx->records, &declaration, sizeof declaration);
         ctx->count++;
@@ -667,7 +676,7 @@ static void register_function(Compiler *ctx, Name name, unsigned params, int pub
     }
     if (ctx->count * 2 >= ctx->capacity) grow(ctx, ctx->count + 1);
     Symbol *slot = symbol_slot(ctx, name, hash);
-    if (slot->ordinal) fail(ctx, "duplicate function");
+    if (slot->ordinal) fail_at(ctx, name, "duplicate function");
     Function *fn = ctx->functions + ctx->count;
     *fn = (Function){name, params, ctx->count++};
     *slot = (Symbol){hash, fn->index + 1};
@@ -1000,11 +1009,13 @@ static int rebuild(Compiler *ctx, const char *output) {
 
 #include "project.h"
 #include "fmt.h"
+#include "lsp.h"
 
 int main(int argc, char **argv) {
     Compiler compiler = {0};
     Compiler *ctx = &compiler;
     if (argc >= 2 && !strcmp(argv[1], "--fmt")) return fmt_main(argc - 2, argv + 2);
+    if (argc == 2 && !strcmp(argv[1], "--lsp")) return lsp_main();
     if (argc >= 2 && (!strcmp(argv[1], "--project") || !strcmp(argv[1], "--watch-project"))) {
         return project_main(ctx, argc - 2, argv + 2, !strcmp(argv[1], "--watch-project"));
     }
@@ -1028,7 +1039,7 @@ int main(int argc, char **argv) {
     }
     int benchmark = argc == 3 && !strcmp(argv[1], "--bench");
     if (argc != 3 || !strcmp(argv[1], "--run") || !strcmp(argv[1], "--watch")) {
-        fprintf(stderr, "usage: bolt [--watch] input.ts output.wasm | bolt --bench input.ts | bolt --run|--bench-run input.ts export [args...] | bolt --fmt [--check] file.ts...\n");
+        fprintf(stderr, "usage: bolt [--watch] input.ts output.wasm | bolt --bench input.ts | bolt --run|--bench-run input.ts export [args...] | bolt --fmt [--check] file.ts... | bolt --lsp\n");
         return 2;
     }
     ctx->path = argv[benchmark ? 2 : 1];

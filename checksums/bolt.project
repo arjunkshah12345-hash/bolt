@@ -1,0 +1,5 @@
+# Sources for `bolt --project`; also read by `bolt --lsp`.
+--memory
+crc.ts
+adler.ts
+table.ts
