@@ -57,6 +57,18 @@ class Client {
         return new Promise(done => { this.pending.set(id, done); this.send({id, method, params}); });
     }
     notify(method, params) { this.send({method, params}); }
+    // Resolves with the diagnostics of each uri, published in this order (one project check
+    // publishes every unit in manifest order, so this never picks up an earlier check's result).
+    inOrder(uris) {
+        return new Promise(done => {
+            const got = [];
+            this.waiters.push(params => {
+                if (params.uri !== uris[got.length]) return false;
+                got.push(params.diagnostics);
+                return got.length === uris.length && (done(got), true);
+            });
+        });
+    }
     // Resolves with the diagnostics of the next publish for `target`.
     nextDiagnostics(target) {
         return new Promise(done => this.waiters.push(params => params.uri === target && (done(params.diagnostics), true)));
@@ -163,23 +175,32 @@ try {
     const bText = 'function helper(v: i32): i32 {\n    store8(0, v);\n    return load8(0);\n}\n';
     writeFileSync(a, aText);
     writeFileSync(b, bText);
-    const bDiag = client.nextDiagnostics(uri(b));
-    eq(await client.open(a, aText), []);
-    eq(await bDiag, [], 'closed project file is checked from disk');
-    diags = await client.change(a, aText.replace('helper(x) + helper(x)', 'helper(x, 1)'));
+    const both = [uri(a), uri(b)];
+    const project = async (action, ...args) => {
+        const published = client.inOrder(both);
+        action(...args);
+        return published;
+    };
+    const openDoc = (path, text) => client.notify('textDocument/didOpen', {textDocument: {uri: uri(path), languageId: 'typescript', version: 1, text}});
+    const changeDoc = (path, text) => client.notify('textDocument/didChange', {textDocument: {uri: uri(path), version: 9}, contentChanges: [{text}]});
+    let [aDiags, bDiags] = await project(openDoc, a, aText);
+    eq(aDiags, []);
+    eq(bDiags, [], 'closed project file is checked from disk');
+    [diags, bDiags] = await project(changeDoc, a, aText.replace('helper(x) + helper(x)', 'helper(x, 1)'));
     eq(diags[0].message, 'wrong argument count');
+    eq(bDiags, []);
     const cliProject = cli(['--project', '--memory', join(dir, 'p.wasm'), a, b]);
     writeFileSync(a, aText.replace('helper(x) + helper(x)', 'helper(x, 1)'));
     const fromDisk = cli(['--project', '--memory', join(dir, 'p.wasm'), a, b]);
     eq(diags[0].range.start, lspPosition(readFileSync(a), Number(fromDisk.match[1]), Number(fromDisk.match[2])));
     eq(cliProject.status, 0);
     writeFileSync(a, aText);
-    eq(await client.change(a, aText, 4), []);
+    eq(await project(changeDoc, a, aText), [[], []]);
     // Duplicate across files is reported where the linker finds it.
-    const bDup = client.nextDiagnostics(uri(b));
-    await client.open(b, bText + 'export function twice(x: i32): i32 { return x; }\n');
-    eq((await bDup)[0].message, 'duplicate function');
-    await client.change(b, bText);
+    [aDiags, bDiags] = await project(openDoc, b, bText + 'export function twice(x: i32): i32 { return x; }\n');
+    eq(aDiags, []);
+    eq(bDiags[0].message, 'duplicate function');
+    eq(await project(changeDoc, b, bText), [[], []]);
 
     // The repo's own projects are clean.
     for (const file of ['checksums/crc.ts', 'corpus/hashes/murmur3.ts']) {
