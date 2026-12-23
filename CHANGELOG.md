@@ -10,10 +10,12 @@
 - `fmt-test.mjs` (run in CI) and `fmt-bench.mjs` with results in `bench-results/fmt.md`.
 
 ### Changed
+- ARM64 JIT: `while` loops guarded by a local-vs-local or local-vs-small-constant comparison test at the bottom, so each iteration takes one branch instead of two. Calls save and restore only register slots that are read after the call (or anywhere in an enclosing loop), and skip saving parameters that are never reassigned. The stack check is one untaken branch, and an `if` on a comparison or value is one inverted branch in functions under 2 KB of Wasm. `node native-test.mjs` adds recursion, aliasing and far-branch cases.
 - Diagnostics for unknown, duplicate or immutable locals, calling a local, wrong argument count and duplicate or reserved function names now point at the name instead of the token after it. `wrong argument count` and `duplicate function` previously reported different positions depending on declaration order. Messages and emitted Wasm are unchanged.
 - Trailing commas are accepted in parameter lists, call arguments and memory intrinsics, as TypeScript allows and as Prettier and Biome emit when wrapping. Output for existing programs is byte-identical.
 
 ### Fixed
+- `diff-oracle.mjs` treated `>>>` as producing an unsigned JS number, so `(x >>> 0) <= y` compared differently from Bolt's i32 semantics. At its default 24 cases this never triggered, but most seeds failed at 300+ cases. The oracle now wraps to i32, and 8 seeds × 400 cases pass.
 - `build.sh` used `.tools/ziglang/zig` even when it was an empty placeholder, which exits 0 and builds nothing. Empty files are now skipped.
 
 ## 0.1.0 — 2026-12-17
