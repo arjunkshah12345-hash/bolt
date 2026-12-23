@@ -499,14 +499,14 @@ static void lsp_check_project(const LspProject *lp) {
 }
 
 static void lsp_check(LspDoc *doc) {
-    LspProject project;
+    LspProject project = {0};
     if (lsp_project_for(doc, &project)) {
         lsp_check_project(&project);
         lsp_project_free(&project);
         return;
     }
     Compiler *ctx;
-    LspDiag diag;
+    LspDiag diag = {0};
     lsp_compile_text(&doc->text, 0, 0, &ctx, &diag);
     lsp_publish(doc->uri, &doc->text, &diag);
     lsp_free_compiler(ctx);
@@ -616,7 +616,7 @@ static int lsp_resolve(const char *params, const char *e, Buffer *scratch, LspHi
     const char *word = src + a;
     size_t wlen = b - a;
     FmtTokens tokens = {0};
-    LspOutline o;
+    LspOutline o = {0};
     int found = 0;
     if (lsp_outline(&doc->text, &o, &tokens)) {
         for (size_t f = 0; f < o.count && !found; f++) {
@@ -645,7 +645,7 @@ static int lsp_resolve(const char *params, const char *e, Buffer *scratch, LspHi
         }
     }
     lsp_outline_free(&o);
-    LspProject project;
+    LspProject project = {0};
     if (!found && lsp_project_for(doc, &project)) {
         char *name = lsp_dup(word, wlen);
         for (size_t i = 0; i < project.count && !found; i++) {
@@ -717,7 +717,7 @@ static void lsp_request(const char *method, const char *id, size_t id_len, const
         LspDoc *doc = lsp_doc_param(params, e, &scratch);
         lsp_reply_start(&b, id, id_len);
         FmtTokens tokens = {0};
-        LspOutline o;
+        LspOutline o = {0};
         jw(&b, "[");
         if (doc && lsp_outline(&doc->text, &o, &tokens)) {
             const char *src = (const char *)doc->text.data;
@@ -743,7 +743,7 @@ static void lsp_request(const char *method, const char *id, size_t id_len, const
         free(tokens.items);
     } else if (!strcmp(method, "textDocument/definition") || !strcmp(method, "textDocument/hover")) {
         int hover = method[13] == 'h';
-        LspHit hit;
+        LspHit hit = {0};  /* set by lsp_resolve; zeroed for gcc -Wmaybe-uninitialized */
         Buffer text = {0};
         lsp_reply_start(&b, id, id_len);
         if (lsp_resolve(params, e, &scratch, &hit, hover ? &text : NULL)) {
