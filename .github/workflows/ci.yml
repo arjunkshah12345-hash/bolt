@@ -21,6 +21,7 @@ jobs:
       - run: CC=${{ matrix.cc }} sh build.sh
       - run: node test.mjs
       - run: node project-test.mjs
+      - run: node fmt-test.mjs
       - run: node stress.mjs
       - run: node incremental.mjs
       - run: node diff-oracle.mjs --seed 3237998145
@@ -40,6 +41,7 @@ jobs:
         run: clang -std=c11 -O1 -g -pthread -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all bolt.c -o bolt
       - run: node test.mjs
       - run: node project-test.mjs
+      - run: node fmt-test.mjs
       - run: node stress.mjs
       - run: node incremental.mjs
       - name: fuzz regressions must stay clean
@@ -68,6 +70,7 @@ jobs:
       - run: node test.mjs
       - run: node native-test.mjs
       - run: node project-test.mjs
+      - run: node fmt-test.mjs
       - run: node stress.mjs
       - run: node incremental.mjs
       - run: node diff-oracle.mjs --seed 3237998145

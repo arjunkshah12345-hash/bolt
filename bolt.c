@@ -327,6 +327,7 @@ static void expression(Compiler *ctx, unsigned min);
 static void memory_op(Compiler *ctx, unsigned opcode) {
     need("("); expression(ctx, 1);
     if (opcode == 0x36 || opcode == 0x3a) { need(","); expression(ctx, 1); }
+    take(ctx, ",");  /* TS trailing comma */
     need(")");
     byte(&ctx->body, opcode);
     byte(&ctx->body, 0);
@@ -357,7 +358,7 @@ static void primary(Compiler *ctx) {
             if (local) fail(ctx, "cannot call a local");
             unsigned args = 0;
             if (!take(ctx, ")")) {
-                do { expression(ctx, 1); args++; } while (take(ctx, ","));
+                do { expression(ctx, 1); args++; } while (take(ctx, ",") && *ctx->cursor != ')');  /* TS trailing comma */
                 need(")");
             }
             byte(&ctx->body, 0x10);
@@ -728,7 +729,7 @@ static void function(Compiler *ctx) {
             Name param = identifier(ctx);
             declare(ctx, param, 1, ctx->ident_hash);
             need(":"); need("i32");
-        } while (take(ctx, ","));
+        } while (take(ctx, ",") && *ctx->cursor != ')');  /* TS trailing comma */
         need(")");
     }
     need(":"); need("i32");
@@ -998,10 +999,12 @@ static int rebuild(Compiler *ctx, const char *output) {
 }
 
 #include "project.h"
+#include "fmt.h"
 
 int main(int argc, char **argv) {
     Compiler compiler = {0};
     Compiler *ctx = &compiler;
+    if (argc >= 2 && !strcmp(argv[1], "--fmt")) return fmt_main(argc - 2, argv + 2);
     if (argc >= 2 && (!strcmp(argv[1], "--project") || !strcmp(argv[1], "--watch-project"))) {
         return project_main(ctx, argc - 2, argv + 2, !strcmp(argv[1], "--watch-project"));
     }
@@ -1025,7 +1028,7 @@ int main(int argc, char **argv) {
     }
     int benchmark = argc == 3 && !strcmp(argv[1], "--bench");
     if (argc != 3 || !strcmp(argv[1], "--run") || !strcmp(argv[1], "--watch")) {
-        fprintf(stderr, "usage: bolt [--watch] input.ts output.wasm | bolt --bench input.ts | bolt --run|--bench-run input.ts export [args...]\n");
+        fprintf(stderr, "usage: bolt [--watch] input.ts output.wasm | bolt --bench input.ts | bolt --run|--bench-run input.ts export [args...] | bolt --fmt [--check] file.ts...\n");
         return 2;
     }
     ctx->path = argv[benchmark ? 2 : 1];

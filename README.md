@@ -130,6 +130,14 @@ Unchanged functions at the same ordinal are matched byte-for-byte through their 
 
 `node incremental.mjs` changes one function on each of 31 builds of a 10,000-function file. On this M4, 9,999 functions were reused per edit. Median compilation took **0.789 ms** (p95 0.912 ms), or **2.722 ms** including source read and output replacement (p95 3.946 ms). Worker timings exclude client-side messaging. `./bolt --bench input.ts` measures 31 full in-memory builds with one warm-up and no function reuse; the final file took 2.626 ms median. These measurements are not CLI startup timings.
 
+## Formatting
+
+`./bolt --fmt file.ts...` rewrites files in place in one canonical style: 4-space indent, `{` on the opening line, single spaces around binary operators, comments kept. It never wraps lines. `./bolt --fmt -` reads stdin and writes stdout. `--check` lists files that would change and exits 1 without writing. Unchanged files are not rewritten; changed files are replaced atomically with their permissions kept.
+
+Formatting only changes whitespace between tokens. Before writing, Bolt re-lexes its own output and refuses unless every token and comment matches the input. Input it can't lex (an unterminated comment, a NUL byte) is left untouched and exits 2.
+
+`node fmt-test.mjs` checks idempotence, that every repo source and fuzz input compiles to identical Wasm (or the identical diagnostic) after formatting, and that random whitespace changes format back to the same bytes. `node fmt-bench.mjs` compares against Prettier and Biome ([results](bench-results/fmt.md)); those tools parse all of TypeScript and wrap lines, so the comparison covers only this dialect.
+
 ## Language
 
 - Optional `type i32 = number;` header for TypeScript tools. Bolt always uses signed 32-bit integers, **not** JavaScript number semantics.
