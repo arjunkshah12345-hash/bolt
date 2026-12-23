@@ -96,9 +96,9 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | ≥1 non-synthetic multi-file corpus from real code (or extracted integer kernels from production sources) with license, pinned revision, expected exports/checksums; cold + edit timings published |
-| **Status** | **PASS (minimum bar)** — `corpus/hashes/`: MurmurHash3_x86_32 (SMHasher, public domain), XXH32 (xxHash spec, BSD-2), lookup3 `hashword` (public domain), FNV-1a (public domain) as a 5-file `--project --memory` build with a shared helper. Pinned by published test vectors, not upstream commit SHAs. **Small (4,283 bytes)**: proves real-code correctness, not large-codebase scale. |
-| **Commands** | `node corpus/hashes-check.mjs`; `ZIG=… ROUNDS=21 nice -n 15 node corpus/hashes-bench.mjs` |
-| **Evidence** | hashes-check: 10 published vectors + 352 randomized comparisons vs independent JS refs. [bench-results/hashes.md](bench-results/hashes.md): cold project **4.36 ms**, `--watch-project` single-file edit **1.09 ms** wall (0.91 ms internal), vs `zig cc` on the C originals 165 ms (-O0) / 176 ms (-O2); Bolt and C outputs cross-checked. |
+| **Status** | **PASS (minimum bar)** — `corpus/hashes/`: MurmurHash3_x86_32 (SMHasher, public domain), XXH32 (xxHash spec, BSD-2), lookup3 `hashword` (public domain), FNV-1a (public domain) as a 5-file `--project --memory` build with a shared helper. Pinned by published test vectors, not upstream commit SHAs. **Small (4,283 bytes)**: proves real-code correctness, not large-codebase scale. Second corpus `corpus/crypto/` (22,524 bytes, 6 files, 21 functions): SHA-256 and SHA-1 (FIPS 180-4), MD5 (RFC 1321), BLAKE2s-256 (RFC 7693), ChaCha20 (RFC 8439), transcribed from the specifications with constant tables generated from their definitions. Combined real-code corpus **26.8 KB**: still far from large-codebase scale. |
+| **Commands** | `node corpus/hashes-check.mjs`; `node corpus/crypto-check.mjs`; `ZIG=… ROUNDS=21 nice -n 15 node corpus/hashes-bench.mjs` |
+| **Evidence** | hashes-check: 10 published vectors + 352 randomized comparisons vs independent JS refs. [bench-results/hashes.md](bench-results/hashes.md): cold project **4.36 ms**, `--watch-project` single-file edit **1.09 ms** wall (0.91 ms internal), vs `zig cc` on the C originals 165 ms (-O0) / 176 ms (-O2); Bolt and C outputs cross-checked. crypto-check: 10 RFC/FIPS vectors + 1,040 comparisons against OpenSSL (`node:crypto`) at every length 0–200 bytes plus 255 B–1 MiB; cold serial project build ≈0.95 ms on the dev M4 (in-process `total_ns`, 5 runs, loaded machine). Both checks run in CI. |
 | **Dependencies** | Validated zig for the C lane |
 
 ---
@@ -134,7 +134,7 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Compile and execute never mixed in one “fastest” headline; Node Wasm execute and native-host execute both checksummed; Bolt JIT vs rustc `-O` vs Bun runtime documented as different hosts |
-| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists; **branches still ~1.05× rustc**; not a runtime crown |
+| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table): mixer 1.02×, branches 1.51×, helper calls 1.50×, recursive Fibonacci 1.71× slower. Not a runtime crown; closing this needs an optimizing backend (register allocation across calls, inlining beyond 24-byte leaves). |
 | **Commands** | `node rivals.mjs`; `node native-bench.mjs --host`; `node native-bench.mjs --rust`; `./bolt --bench-run example.ts fibonacci 25` |
 | **Evidence** | COMPARISON same-host native + rivals execute tables (**HISTORICAL**); README native measurements |
 | **Dependencies** | Bun; rustc; macOS ARM64 for Bolt JIT |
@@ -173,7 +173,7 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Continuous or nightly grammar/byte fuzz of parser+project+JIT paths; crash/hang budget; corpus minimized in-repo or OSS-Fuzz; no known open crashers |
-| **Status** | **PASS locally / continuous pending hosting** — coverage-guided libFuzzer target `fuzz/libfuzzer.c` (frontend, Wasm emitter and incremental-reuse path; asserts reuse output is byte-identical) under real ASan+UBSan. 4 workers × 10 min ≈ **1.33M execs, 0 crashes** after fixing the one finding (signed overflow in `constant()`). Corpus minimized to 584 files in `fuzz/corpus`; crashers kept in `fuzz/regressions`. Nightly 30-min job is in `.github/workflows/ci.yml` but not yet hosted. **JIT path is not under libFuzzer** (macOS-only); it is covered by `diff-oracle.mjs`. |
+| **Status** | **PASS locally / continuous pending hosting** — coverage-guided libFuzzer target `fuzz/libfuzzer.c` (frontend, Wasm emitter and incremental-reuse path; asserts reuse output is byte-identical) under real ASan+UBSan. 4 workers × 10 min ≈ **1.33M execs, 0 crashes** after fixing the one finding (signed overflow in `constant()`). Corpus minimized to 584 files in `fuzz/corpus`; crashers kept in `fuzz/regressions`. Nightly 30-min job runs on hosted CI (see G15). **JIT path is not under libFuzzer** (macOS-only); it is covered by `diff-oracle.mjs`. |
 | **Commands** | `docker run --rm -v "$PWD":/src -w /src silkeh/clang:18 sh fuzz/linux-fuzz.sh 600 4` |
 | **Evidence** | `fuzz/regressions/ubsan-constant-overflow-*.ts`; edge coverage plateaued at 582 |
 | **Dependencies** | Docker (Colima) + `silkeh/clang:18` |

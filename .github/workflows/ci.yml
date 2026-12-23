@@ -27,6 +27,8 @@ jobs:
       - run: node stress.mjs
       - run: node incremental.mjs
       - run: node ide-smoke.mjs
+      - run: node corpus/hashes-check.mjs
+      - run: node corpus/crypto-check.mjs
       - run: node diff-oracle.mjs --seed 3237998145
 
   sanitizers:
