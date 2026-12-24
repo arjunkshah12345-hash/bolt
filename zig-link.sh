@@ -1,3 +1,3 @@
 #!/bin/sh
 set -eu
-exec "$(dirname "$0")/.tools/ziglang/zig" cc "$@"
+exec "${ZIG:-$(dirname "$0")/.tools/ziglang/zig}" cc "$@"

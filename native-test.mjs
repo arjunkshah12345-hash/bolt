@@ -333,7 +333,7 @@ try {
             for (const count of [-7,-1,0,1,3,11,31]) edgeCompare('shiftXor', value, count);
         }
         for (const count of [0,1,2,7,31,500000]) edgeCompare('branchesEdge', count);
-        // Accumulator recursion: `return self(...) OP self(...)` becomes one call plus a loop.
+        // Recursion shapes, register argument passing (w7..w17, with permutations), tail calls.
         const many = Array.from({length:13}, (_, index) => `p${index}`);
         writeFileSync(input, `
             export function fibAcc(n:i32):i32 { if(n<2){return n;}else{return fibAcc(n-1)+fibAcc(n-2);} }
@@ -351,6 +351,18 @@ try {
                 return mixedAcc(n-1)+mixedAcc(n-2)+mixedAcc(n-3);
             }
             export function divAcc(n:i32,d:i32):i32 { if(n<=0){return 100/d;} return n+divAcc(n-1,d); }
+            function rotB(a:i32,b:i32,c:i32,n:i32):i32 { if(n<=0){return a*100+b*10+c;} return n+rotA(c,a,b,n-1); }
+            export function rotA(a:i32,b:i32,c:i32,n:i32):i32 { if(n<=0){return a*100+b*10+c;} return n*2+rotB(b,c,a,n-1); }
+            function tailB(a:i32,b:i32,c:i32,n:i32):i32 { if(n<=0){return a*100+b*10+c;} return tailA(c,a,b,n-1); }
+            export function tailA(a:i32,b:i32,c:i32,n:i32):i32 { if(n<=0){return a*100+b*10+c;} return tailB(b,c,a,n-1); }
+            function manyB(${many.map(name => `${name}:i32`).join(',')}):i32 {
+                if(p0<=0){return p1-p2*3+p11*5+p12*7;}
+                return manyA(p0-1,${many.slice(2).join(',')},p1);
+            }
+            export function manyA(${many.map(name => `${name}:i32`).join(',')}):i32 {
+                if(p0<=0){return p1*7+p10-p12;}
+                return p12^manyB(p0-1,p12,${many.slice(1, 12).join(',')});
+            }
             export function runaway(n:i32):i32 { return n+runaway(n+1); }
             export function runawayPair(n:i32):i32 { if(n<0){return 0;} return runawayPair(-1)+runawayPair(n+1); }
             export function farBranches(n:i32):i32 {
@@ -379,6 +391,8 @@ try {
         for (const n of [0,1,2,7,500]) accCompare('swapAcc', 3, -11, n);
         for (const n of [0,1,2,9,40]) accCompare('swapMem', n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -11, 12);
         for (const n of [0,3,5,18]) accCompare('mixedAcc', n);
+        for (const n of [0,1,2,3,10,301]) { accCompare('rotA', 1, 2, 3, n); accCompare('tailA', 1, 2, 3, n); }
+        for (const n of [0,1,2,12,13,40]) accCompare('manyA', n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -11, 12);
         accCompare('divAcc', 50, 7);
         reject(/division by zero/, 'divAcc', 50, 0);
         for (const n of [-3,0,4,5,9]) accCompare('farBranches', n);

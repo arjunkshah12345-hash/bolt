@@ -11,6 +11,8 @@
 
 ### Changed
 - ARM64 JIT: `while` loops guarded by a local-vs-local or local-vs-small-constant comparison test at the bottom, so each iteration takes one branch instead of two. Calls save and restore only register slots that are read after the call (or anywhere in an enclosing loop), and skip saving parameters that are never reassigned. The stack check is one untaken branch, and an `if` on a comparison or value is one inverted branch in functions under 2 KB of Wasm. `node native-test.mjs` adds recursion, aliasing and far-branch cases.
+- ARM64 JIT: the first 11 arguments pass in registers instead of through the callee's frame, and the return address is saved only once a call is reachable, so base cases of recursive functions touch no memory. An inlined helper, `return` or local assignment writes its result straight into the destination register instead of copying it. Helper calls run about 20% faster and Fibonacci(32) about 15% faster.
+- `native-bench.mjs --rust/--host` links the Rust control through `zig cc` when `ZIG` is set (or `.tools/ziglang/zig` is non-empty), so it runs without the Xcode command line tools.
 - Diagnostics for unknown, duplicate or immutable locals, calling a local, wrong argument count and duplicate or reserved function names now point at the name instead of the token after it. `wrong argument count` and `duplicate function` previously reported different positions depending on declaration order. Messages and emitted Wasm are unchanged.
 - Trailing commas are accepted in parameter lists, call arguments and memory intrinsics, as TypeScript allows and as Prettier and Biome emit when wrapping. Output for existing programs is byte-identical.
 
