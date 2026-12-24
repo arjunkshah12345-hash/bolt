@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt: TypeScript syntax in, standalone WebAssembly out</title>
+<meta name="description" content="Bolt is a single-pass C11 compiler from a TypeScript-syntax integer language to standalone WebAssembly, with an in-process ARM64 JIT. 10,000 functions compile in under a millisecond.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300&family=Stack+Sans+Text:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero" id="top">
+  <div class="tile band"><h1 class="name"><span aria-hidden="true">Bolt </span>Bolt<span aria-hidden="true"> Bolt</span></h1></div>
+  <nav class="links" aria-label="Sections">
+    <a class="tile link" href="#run">Run it here</a>
+    <a class="tile link" href="#board">Benchmarks</a>
+    <a class="tile link" href="#pipeline">How it works</a>
+    <a class="tile link" href="#tools">Tools</a>
+  </nav>
+  <div class="rail-left">
+    <figure class="tile photo portrait"><img src="assets/5c2a5953r-49913961083-silicon-wafer-20200519.jpg" width="1600" height="1067" alt="A silicon wafer of repeated dies catching rainbow light"></figure>
+    <ul class="tile facts">
+      <li>One C11 program, 160 KB built</li>
+      <li>No AST, assembler or linker</li>
+      <li>Modules import nothing</li>
+      <li>ARM64 JIT on Apple Silicon</li>
+      <li>Formatter and LSP built in</li>
+    </ul>
+  </div>
+  <div class="centre">
+    <figure class="tile photo big"><img class="drift" src="assets/ferranti-f100-l-microprocessor-die-photograph.jpg" width="1600" height="1593" alt="Die photograph of the Ferranti F100-L microprocessor, its wiring in grey and violet"></figure>
+    <p class="tile statement">TypeScript syntax in, standalone WebAssembly out, in one pass.</p>
+  </div>
+  <div class="rail-right">
+    <p class="tile shade s1">10,000 functions in 0.98 ms</p>
+    <p class="tile shade s2">14.2 MB project in 11 ms</p>
+    <p class="tile shade s3">30,000 checks per test run</p>
+    <p class="tile shade s4">Wasm, or native ARM64</p>
+    <a class="tile shade action" href="https://github.com/arjunkshah12345-hash/bolt">Get the source</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="stats" aria-labelledby="stats-h">
+  <h2 id="stats-h" class="sec-h">Measured, not promised</h2>
+  <div class="mosaic">
+    <figure class="photo m-photo"><img src="assets/chip-layout-from-the-development-phase-of.jpg" width="1600" height="1191" alt="Hand-drawn chip layout of the Intel 4004 from 1971" loading="lazy"></figure>
+    <div class="m-fig f1"><p class="figure">0.98 ms</p><p class="cap">to compile 10,000 functions to Wasm in memory, Apple M4</p></div>
+    <div class="m-fig f2"><p class="figure">11 ms</p><p class="cap">for a 14.2 MB, 32-file project on eight threads, linked</p></div>
+  </div>
+</section>
+
+<section class="run" id="run" aria-labelledby="run-h">
+  <div class="run-text tile">
+    <h2 id="run-h" class="sec-h">118 bytes, running here</h2>
+    <p>This is <code>example.ts</code> compiled by Bolt. The module imports nothing, so your browser runs Bolt's output exactly as written to disk.</p>
+    <form class="runner" id="runner">
+      <label for="fn">Function</label>
+      <select id="fn" name="fn">
+        <option value="gcd">gcd(left, right)</option>
+        <option value="fibonacci">fibonacci(index)</option>
+      </select>
+      <div class="args">
+        <label for="a1">First argument</label>
+        <input id="a1" name="a1" type="number" value="270" inputmode="numeric">
+        <label for="a2" id="a2l">Second argument</label>
+        <input id="a2" name="a2" type="number" value="192" inputmode="numeric">
+      </div>
+      <button class="btn" type="submit">Run the module</button>
+      <output id="result" for="fn a1 a2" aria-live="polite">gcd(270, 192) returns 6</output>
+    </form>
+  </div>
+  <div class="run-code tile" data-ui>
+<pre><code><span class="k">export function</span> gcd(left: i32, right: i32): i32 {
+    <span class="k">while</span> (right != 0) {
+        <span class="k">const</span> remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    <span class="k">return</span> left;
+}
+
+<span class="k">export function</span> fibonacci(index: i32): i32 {
+    <span class="k">if</span> (index &lt; 2) { <span class="k">return</span> index; }
+    <span class="k">return</span> fibonacci(index - 1) + fibonacci(index - 2);
+}</code></pre>
+  </div>
+  <div class="run-bytes tile" data-ui>
+<pre><code id="hex">00 61 73 6d 01 00 00 00 01 0c 02 60 02 7f 7f 01 7f 60 01 7f 01 7f 03 03 02 00 01 07 13 02 03 67 63 64 00 00 09 66 69 62 6f 6e 61 63 63 69 00 01 0a 44 02 25 01 01 7f 02 40 03 40 20 01 41 00 47 45 0d 01 20 00 20 01 6f 21 02 20 01 21 00 20 02 21 01 0c 00 0b 0b 20 00 0b 1c 00 20 00 41 02 48 04 40 20 00 0f 0b 20 00 41 01 6b 10 01 20 00 41 02 6b 10 01 6a 0b</code></pre>
+  </div>
+</section>
+
+<div class="marquee" aria-hidden="true"><div class="track"><span>Bolt compiles as it parses. </span><span>Bolt compiles as it parses. </span><span>Bolt compiles as it parses. </span><span>Bolt compiles as it parses. </span></div></div>
+
+<section class="board-wrap" id="board" aria-label="Runtime against rustc -O and V8">
+  <div class="board" data-ui role="list">
+    <button class="row" role="listitem" data-detail="State in linear memory at fixed addresses. Bolt trails rustc by 1.5×, and is 3× faster than V8.">
+      <span class="r-name">ChaCha20</span><span class="r-c">451 µs</span><span class="r-c">rustc 300 µs</span><span class="r-c">V8 1,358 µs</span><span class="status behind">Behind</span>
+    </button>
+    <button class="row" role="listitem" data-detail="Message schedule indexed by a loop counter, so each access is bounds-checked. 1.28× rustc, 1.29× faster than V8.">
+      <span class="r-name">SHA-256</span><span class="r-c">760 µs</span><span class="r-c">rustc 594 µs</span><span class="r-c">V8 978 µs</span><span class="status behind">Behind</span>
+    </button>
+    <button class="row" role="listitem" data-detail="1.10× rustc. V8 is ahead here at 503 µs.">
+      <span class="r-name">SHA-1</span><span class="r-c">598 µs</span><span class="r-c">rustc 546 µs</span><span class="r-c">V8 503 µs</span><span class="status behind">Behind</span>
+    </button>
+    <button class="row open" role="listitem" aria-expanded="true" data-detail="The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.9× faster than V8.">
+      <span class="r-name">BLAKE2s</span><span class="r-c">432 µs</span><span class="r-c">rustc 330 µs</span><span class="r-c">V8 1,249 µs</span><span class="status behind">Behind</span>
+      <span class="r-detail">The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.9× faster than V8.</span>
+    </button>
+    <button class="row" role="listitem" data-detail="Bolt takes 0.82× the time of rustc -O on the same source.">
+      <span class="r-name">MD5</span><span class="r-c">439 µs</span><span class="r-c">rustc 536 µs</span><span class="r-c">V8 364 µs</span><span class="status ahead">Ahead</span>
+    </button>
+    <button class="row" role="listitem" data-detail="One million rounds of a rotate-and-add mixer, native Rust as the control.">
+      <span class="r-name">Mixer</span><span class="r-c">1.32 ms</span><span class="r-c">rustc 1.59 ms</span><span class="r-c">V8 not run</span><span class="status ahead">Ahead</span>
+    </button>
+    <button class="row" role="listitem" data-detail="200,000 iterations of small helper calls.">
+      <span class="r-name">Helper calls</span><span class="r-c">0.34 ms</span><span class="r-c">rustc 0.42 ms</span><span class="r-c">V8 not run</span><span class="status ahead">Ahead</span>
+    </button>
+    <button class="row" role="listitem" data-detail="500,000 iterations of data-dependent branches.">
+      <span class="r-name">Branches</span><span class="r-c">0.95 ms</span><span class="r-c">rustc 0.89 ms</span><span class="r-c">V8 not run</span><span class="status behind">Behind</span>
+    </button>
+    <button class="row" role="listitem" data-detail="Recursive Fibonacci(25). Like LLVM, Bolt turns return X + self(args) into one call plus a loop.">
+      <span class="r-name">Fibonacci(25)</span><span class="r-c">0.31 ms</span><span class="r-c">rustc 0.28 ms</span><span class="r-c">V8 not run</span><span class="status behind">Behind</span>
+    </button>
+  </div>
+  <p class="board-note">Apple M4, median of rotating rounds under a busy machine, checksums matched across all three. Rust is the same source translated by <code>bolt-to-rust.mjs</code>, built with <code>rustc -O -C target-cpu=native</code>. Select a row for its note.</p>
+</section>
+
+<section class="pipeline" id="pipeline" aria-labelledby="pipe-h">
+  <h2 id="pipe-h" class="pipe-h">Where 11 ms goes</h2>
+  <div class="bar" data-ui>
+    <div class="seg g1" style="flex-grow:3.99"><p>4.0 ms</p></div>
+    <div class="seg g2" style="flex-grow:2.44"><p>2.4 ms</p></div>
+    <div class="seg g3" style="flex-grow:4.56"><p>4.6 ms</p></div>
+  </div>
+  <div class="clauses">
+    <p style="flex-grow:3.99">First, eight threads read 32 files and emit Wasm while they parse.</p>
+    <p style="flex-grow:2.44">Then calls are patched across files and the index is built.</p>
+    <p style="flex-grow:4.56">Last, process start-up and writing the 14.2 MB build.</p>
+  </div>
+</section>
+
+<section class="tools" id="tools" aria-labelledby="tools-h">
+  <h2 id="tools-h" class="sec-h">One binary, six jobs</h2>
+  <div class="cells">
+    <div class="cell top">
+      <div class="c-text"><h3>Formatter</h3><p>Only whitespace between tokens changes. It re-lexes its output and refuses on any mismatch.</p></div>
+      <div class="frag" data-ui><pre><code>$ bolt --fmt --check src/*.ts
+src/hash.ts would change
+exit 1</code></pre></div>
+    </div>
+    <div class="cell bottom">
+      <div class="frag" data-ui><pre><code>hover  mix(state: i32, round: i32): i32
+       defined in src/mix.ts:12</code></pre></div>
+      <div class="c-text"><h3>Language server</h3><p>Diagnostics come from the compiler itself, plus hover, symbols and go to definition.</p></div>
+    </div>
+    <div class="cell top">
+      <div class="c-text"><h3>Parallel projects</h3><p>Up to 64 threads parse files; a changed file relinks only what moved.</p></div>
+      <div class="frag" data-ui><pre><code>{"ok":true,"files":7,"jobs":7,
+ "reused_files":0,"functions":29,
+ "total_ns":33431000}</code></pre></div>
+    </div>
+    <div class="cell bottom">
+      <div class="frag" data-ui><pre><code>$ ./bolt --run example.ts gcd 270 192
+6</code></pre></div>
+      <div class="c-text"><h3>Native runs</h3><p>An in-process ARM64 JIT with register slots, inlining and a memory cache.</p></div>
+    </div>
+    <div class="cell top">
+      <div class="c-text"><h3>Linear memory</h3><p>Four built-ins, bounds-checked, trapping exactly like Wasm.</p></div>
+      <div class="frag" data-ui><pre><code>store32(out, load32(key) ^ word);
+store8(tail, load8(input + i));</code></pre></div>
+    </div>
+    <div class="cell bottom">
+      <div class="frag" data-ui><pre><code>$ node memory-fuzz.mjs 150 101
+PASS: 2400 memory checks, 0 mismatches</code></pre></div>
+      <div class="c-text"><h3>Checked against V8</h3><p>Differential oracles compare native results with the Wasm engine.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-h">
+  <figure class="flank photo"><img src="assets/punched-card-program-deck-agr.jpg" width="1600" height="1218" alt="A deck of punched cards for one program, labelled in red marker" loading="lazy"></figure>
+  <div class="act">
+    <h2 id="cta-h">Build it in one line</h2>
+    <p>A C11 compiler is all it needs; Node.js runs the tests.</p>
+    <pre class="cmd"><code>sh build.sh &amp;&amp; ./bolt example.ts example.wasm</code></pre>
+    <a class="btn light" href="https://github.com/arjunkshah12345-hash/bolt">Get the source on GitHub</a>
+  </div>
+  <figure class="flank photo"><img src="assets/used-punchcard-5151286161.jpg" width="1600" height="700" alt="A single used punched card with columns of holes" loading="lazy"></figure>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="blocks" aria-label="Bolt">
+    <span class="blk b1">B</span><span class="blk b2">O</span><span class="blk b3">L</span><span class="blk b4">T</span>
+  </div>
+  <div class="foot-links">
+    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt">Source</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/CHANGELOG.md">Changelog</a></li></ul>
+    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/COMPARISON.md">Comparisons</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/WORLD_CLASS.md">Open gaps</a></li></ul>
+    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/SECURITY.md">Security</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/releases">Releases</a></li></ul>
+  </div>
+  <p class="credits">Pictures: <a href="https://commons.wikimedia.org/w/index.php?curid=196076573">“Ferranti F100-L Microprocessor Die Photograph”</a> by Revaldinho, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=147243300">Intel 4004 chip layout</a> by Wolfgang Stief, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en/">CC0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=16041053">“Punched card program deck”</a> by ArnoldReinhold, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=49758093">“Used Punchcard”</a> by Pete Birkinshaw, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=152547842">“Silicon Wafer 20200519”</a> by Rob Bulmahn, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; all via Wikimedia Commons.</p>
+  <div class="foot-last"><p>Bolt, 2026.</p><a class="btn small" href="#top">Back to top</a></div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>

@@ -4,3 +4,4 @@ bolt
 *.wasm
 *.dSYM/
 *.o
+.taste-skill/
