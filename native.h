@@ -22,7 +22,8 @@ typedef struct {
     /* Write-through cache of constant-address words held in spare temporary registers. An
        entry is live while no label has been placed since `pc` and nothing has written its
        register since. */
-    struct { unsigned pc, address, slot; } cache[16];
+    struct { unsigned pc, address, reg; } cache[16];
+    unsigned spare21;  /* w21 is free when byte accesses compare against an immediate */
     unsigned label_pc;
     unsigned written[32];  /* pc of the last instruction whose Rd field named each register */
 } NativeJit;
@@ -357,7 +358,7 @@ static void native_barrier(NativeJit *jit) { jit->label_pc = native_pc(jit); }
 static unsigned native_cache_live(NativeJit *jit) {
     unsigned live = 0;
     for (int entry = 0; entry < 16; entry++)
-        if (jit->cache[entry].pc >= jit->label_pc && jit->written[NATIVE_REG(jit->cache[entry].slot)] == jit->cache[entry].pc)
+        if (jit->cache[entry].pc >= jit->label_pc && jit->written[jit->cache[entry].reg] == jit->cache[entry].pc)
             live |= 1u << entry;
     return live;
 }
@@ -372,7 +373,8 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     memcpy(&word, jit->code.data + (pc - skip - 1) * 4, 4);
     if ((word & 0xffe0ffe0) != 0x2a0003e0 || (word & 31) != reg) return reg;
     unsigned from = word >> 16 & 31, slot = from < 18 ? from - 7 : from - 11;
-    if (from < 7 || (from >= 18 && from <= 21) || from > 28 || slot < top + 1 || slot < base) return reg;
+    int dedicated = from == 29 || from == 3 || (from == 21 && jit->spare21);
+    if (!dedicated && (from < 7 || (from >= 18 && from <= 21) || from > 28 || slot < top + 1 || slot < base)) return reg;
     if (skip) {
         memcpy(&after, jit->code.data + (pc - 1) * 4, 4);
         unsigned d = after & 31, n = after >> 5 & 31, m = after >> 16 & 31;
@@ -824,7 +826,8 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     if (!store && wide)
                         for (int entry = 0; entry < 16; entry++)
                             if ((live >> entry & 1) && jit->cache[entry].address == at) {
-                                native_emit(jit, 0x2a0003e0 | NATIVE_REG(jit->cache[entry].slot) << 16 | dest);
+                                if (jit->cache[entry].reg != dest)
+                                    native_emit(jit, 0x2a0003e0 | jit->cache[entry].reg << 16 | dest);
                                 values[top] = top;
                                 native_write(jit, top++, dest);
                                 goto memory_done;
@@ -834,28 +837,44 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                             for (int entry = 0; entry < 16; entry++)
                                 if (jit->cache[entry].address < at + 4 && jit->cache[entry].address + 4 > at) live &= ~(1u << entry);
                         /* Keep the stored word in a spare register above the operand stack. */
+                        /* x29 and x3 (and w21 when free) belong to the cache alone; temporary
+                           registers above the operand stack come next. A free register wins,
+                           else the oldest entry holding a usable register is evicted. */
                         int victim = -1;
-                        unsigned slot = 0;
-                        for (unsigned candidate = REGISTER_SLOTS - 1; wide && candidate >= top + 2 && candidate >= base; candidate--) {
-                            int used = 0;
+                        unsigned reg = 0, candidates[24], count = 0;
+                        if (wide) {
+                            candidates[count++] = 29;
+                            candidates[count++] = 3;
+                            if (jit->spare21) candidates[count++] = 21;
+                            for (unsigned slot = REGISTER_SLOTS - 1; slot >= top + 2 && slot >= base; slot--)
+                                candidates[count++] = NATIVE_REG(slot);
+                        }
+                        unsigned taken = 0;  /* bit i: candidates[i] holds a live entry */
+                        for (unsigned i = 0; i < count; i++)
                             for (int entry = 0; entry < 16; entry++)
-                                if ((live >> entry & 1) && jit->cache[entry].slot == candidate) used = 1;
-                            if (used) continue;
-                            slot = candidate;
-                            for (int entry = 0; entry < 16; entry++)
-                                if (!(live >> entry & 1)) { victim = entry; break; }
-                            if (victim < 0) {
-                                victim = 0;
-                                for (int entry = 1; entry < 16; entry++)
-                                    if (jit->cache[entry].pc < jit->cache[victim].pc) victim = entry;
+                                if ((live >> entry & 1) && jit->cache[entry].reg == candidates[i]) taken |= 1u << i;
+                        for (unsigned i = 0; i < count && !reg; i++)
+                            if (!(taken >> i & 1)) reg = candidates[i];
+                        if (reg) {
+                            for (int entry = 0; entry < 16 && victim < 0; entry++)
+                                if (!(live >> entry & 1)) victim = entry;
+                        }
+                        if (count && victim < 0) {
+                            for (int entry = 0; entry < 16; entry++) {
+                                if (!(live >> entry & 1)) continue;
+                                int usable = 0;
+                                for (unsigned i = 0; i < count; i++) usable |= jit->cache[entry].reg == candidates[i];
+                                if (usable && (victim < 0 || jit->cache[entry].pc < jit->cache[victim].pc)) victim = entry;
                             }
-                            break;
+                            if (victim >= 0) {
+                                reg = jit->cache[victim].reg;
+                                live &= ~(1u << victim);
+                            }
                         }
                         for (int entry = 0; entry < 16; entry++)
                             if (!(live >> entry & 1)) jit->cache[entry].pc = 0;
                         if (victim >= 0 && !store) {
                             /* Load into the cache register; the copy to dest is forwarded. */
-                            unsigned reg = NATIVE_REG(slot);
                             if (!(at & 3) && at < 16384) native_emit(jit, 0xb9400000u | (unsigned)(at >> 2) << 10 | 19u << 5 | reg);
                             else {
                                 native_const(jit, 4, (unsigned)at);
@@ -863,20 +882,19 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                             }
                             jit->cache[victim].pc = native_pc(jit) - 1;
                             jit->cache[victim].address = (unsigned)at;
-                            jit->cache[victim].slot = slot;
+                            jit->cache[victim].reg = reg;
                             native_emit(jit, 0x2a0003e0 | reg << 16 | dest);
                             values[top] = top;
                             native_write(jit, top++, dest);
                             goto memory_done;
                         }
                         if (victim >= 0) {
-                            unsigned reg = NATIVE_REG(slot);
                             if (!(top + 1 < REGISTER_SLOTS && values[top + 1] == top + 1 && value == NATIVE_REG(top + 1) &&
                                   native_retarget(jit, value, reg)))
                                 native_emit(jit, 0x2a0003e0 | value << 16 | reg);
                             jit->cache[victim].pc = native_pc(jit) - 1;
                             jit->cache[victim].address = (unsigned)at;
-                            jit->cache[victim].slot = slot;
+                            jit->cache[victim].reg = reg;
                             value = reg;
                         }
                     }
@@ -889,7 +907,8 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 } else {
                     if (store) native_barrier(jit);  /* may alias any cached word */
                     unsigned address = native_read(jit, values[--top], 4);
-                    native_emit(jit, 0x6b00001f | (wide ? 20u : 21u) << 16 | address << 5);
+                    if (!wide && jit->spare21) native_emit(jit, 0x7140001f | (jit->memory * 16) << 10 | address << 5);
+                    else native_emit(jit, 0x6b00001f | (wide ? 20u : 21u) << 16 | address << 5);
                     native_branch_if(jit, 2, jit->bounds);
                     access = (wide ? 0xb8604800u : 0x38604800u) | address << 16 | 19u << 5;
                 }
@@ -1178,7 +1197,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 native_check(top >= base + 3);
                 unsigned cond_slot = values[--top];
                 unsigned if_false = native_read(jit, values[--top], 5);
-                unsigned if_true = native_read(jit, values[--top], 3);
+                unsigned if_true = native_read(jit, values[--top], 6);
                 unsigned slot = top;
                 if (code.pos < code.end && *code.pos == 0x21) {
                     code.pos++;
@@ -1200,6 +1219,13 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
             default: {
                 native_check(top >= base + 2 - immediate);
 #define CONSTANT(value) native_constant(jit, value)
+                if (!immediate && (op == 0x6a || op == 0x6c || op == 0x71 || op == 0x72 || op == 0x73) &&
+                    native_is_const(values[top - 2]) && !native_is_const(values[top - 1]) &&
+                    native_immediate(op, CONSTANT(values[top - 2]))) {
+                    unsigned swap = values[top - 2];  /* commutative: constant on the right */
+                    values[top - 2] = values[top - 1];
+                    values[top - 1] = swap;
+                }
                 if (!immediate && native_is_const(values[top - 1]) && native_immediate(op, CONSTANT(values[top - 1]))) {
                     literal = CONSTANT(values[--top]);
                     immediate = 1;
@@ -1226,11 +1252,11 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 unsigned right = immediate ? literal : native_read(jit, values[--top], 5);
                 unsigned left = native_read(jit, values[top - 1], 4);
                 if (!immediate) {
-                    unsigned forwarded = native_forward(jit, right, top + 1, base, 0), was = left;
-                    left = native_forward(jit, left, top + 1, base, 0);
-                    if (left == was) left = native_forward(jit, left, top + 1, base, 1);
+                    unsigned forwarded = native_forward(jit, right, top, base, 0), was = left;
+                    left = native_forward(jit, left, top, base, 0);
+                    if (left == was) left = native_forward(jit, left, top, base, 1);
                     right = forwarded;
-                } else left = native_forward(jit, left, top + 1, base, 0);
+                } else left = native_forward(jit, left, top, base, 0);
                 if (op == 0x72 && !immediate && values[top] == top && values[top - 1] == top - 1 &&
                     native_rotate(jit, left, right)) {
                     unsigned slot = top - 1;
@@ -1379,12 +1405,14 @@ static void native_run(Buffer module, const char *entry, int argc, char **argv, 
     jit.queue = resize(NULL, total * sizeof(*jit.queue));
     jit.queue[jit.queued++] = selected;
     jit.memory = memory_pages;
+    jit.spare21 = memory_pages && memory_pages * 16 <= 4095;
     /* run(frames, return stack, memory, bytes): x19-x28 are callee-saved, so keep them on sp. */
-    native_emit(&jit, 0xa9bb53f3);
+    native_emit(&jit, 0xa9ba53f3);
     native_emit(&jit, 0xa9015bf5);
     native_emit(&jit, 0xa90263f7);
     native_emit(&jit, 0xa9036bf9);
     native_emit(&jit, 0xa90473fb);
+    native_emit(&jit, 0xf9002bfd);  /* x29 is a cache register */
     native_emit(&jit, 0xaa0203f3);
     native_emit(&jit, 0x51000c74);
     native_emit(&jit, 0x2a0303f5);
@@ -1394,11 +1422,12 @@ static void native_run(Buffer module, const char *entry, int argc, char **argv, 
     native_link(&jit, &table[selected].calls);
     native_emit(&jit, 0x2a0503e0);
     jit.exit = native_pc(&jit);
+    native_emit(&jit, 0xf9402bfd);
     native_emit(&jit, 0xa94473fb);
     native_emit(&jit, 0xa9436bf9);
     native_emit(&jit, 0xa94263f7);
     native_emit(&jit, 0xa9415bf5);
-    native_emit(&jit, 0xa8c553f3);
+    native_emit(&jit, 0xa8c653f3);
     native_emit(&jit, 0xd65f0040);
     jit.unreachable = native_trap(&jit, 1);
     jit.zero = native_trap(&jit, 2);
