@@ -469,6 +469,71 @@ static int native_reduction(NativeJit *jit, NativeReader *input, unsigned base, 
     return 1;
 }
 
+/* Accumulator recursion: a body whose last statement is `X ... self(args) OP` with OP
+   associative and commutative becomes `acc OP= X; params = args; loop`, as LLVM does for
+   Fibonacci. Returns the statement start and the position after the final call's index. */
+typedef struct { const uint8_t *start, *after; unsigned op; } NativeAccumulator;
+
+static NativeAccumulator native_accumulator(NativeReader code, NativeFunction *table,
+                                            unsigned total, unsigned self) {
+    NativeAccumulator none = {0}, found = {0};
+    if (code.end - code.pos > 1024) return none;
+    const uint8_t *pos = code.pos, *statement = pos, *last_call = NULL;
+    unsigned depth = 0, self_calls = 0;
+    int height = 0;
+    while (pos < code.end) {
+        const uint8_t *at = pos;
+        unsigned op = *pos++, value = 0, shift = 0, part;
+        if (op == 0x0c || op == 0x0d || op == 0x10 || op == 0x41 || (op >= 0x20 && op <= 0x22)) {
+            do {
+                if (pos == code.end || shift > 28) return none;
+                part = *pos++;
+                value |= (part & 127) << shift;
+                shift += 7;
+            } while (part & 128);
+        } else if (op == 0x02 || op == 0x03 || op == 0x04) {
+            if (pos++ == code.end) return none;
+        }
+        if (depth) {
+            if (op == 0x02 || op == 0x03 || op == 0x04) depth++;
+            else if (op == 0x0b) depth--;
+            else if (!(op <= 0x01 || op == 0x05 || op == 0x0c || op == 0x0d || op == 0x0f || op == 0x10 ||
+                       op == 0x1a || op == 0x1b || op == 0x41 || (op >= 0x20 && op <= 0x22) ||
+                       (op >= 0x45 && op <= 0x78))) return none;
+            if (!depth) { height = 0; statement = pos; self_calls = 0; }
+            continue;
+        }
+        switch (op) {
+            case 0x02: case 0x03: depth = 1; break;
+            case 0x04: depth = 1; height--; break;
+            case 0x0f: case 0x00: height = 0; break;
+            case 0x20: case 0x41: height++; break;
+            case 0x21: case 0x1a: height--; break;
+            case 0x22: case 0x45: case 0x67: case 0x68: case 0x69: break;
+            case 0x1b: height -= 2; break;
+            case 0x10:
+                if (value >= total) return none;
+                height += 1 - (int)table[value].params;
+                if (value == self) { self_calls++; last_call = at; found.after = pos; }
+                break;
+            case 0x0b:
+                if (pos != code.end || height != 1 || self_calls < 2 || !last_call) return none;
+                /* last statement must be `... call self; OP; end` with no stores. */
+                if (found.after + 2 != code.end) return none;
+                found.op = *found.after;
+                if (!(found.op == 0x6a || found.op == 0x6c || (found.op >= 0x71 && found.op <= 0x73))) return none;
+                found.start = statement;
+                return found;
+            default:
+                if (op >= 0x46 && op <= 0x78) { height--; break; }
+                return none;
+        }
+        if (height < 0) return none;
+        if (!height && op != 0x04) { statement = pos; self_calls = 0; }
+    }
+    return none;
+}
+
 static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table,
                         unsigned total, unsigned params, unsigned self) {
     unsigned groups = native_uint(&code), base = params;
@@ -477,6 +542,23 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
         unsigned extra = native_uint(&code);
         native_check(extra <= 1024 - params && native_byte(&code) == 0x7f);
         base += extra;
+    }
+    /* Accumulator recursion: slot `acc` holds the accumulator, the next two save x1.
+       Pass 1 lowers the leading statements normally (base cases stay leaf-cheap); pass 2
+       is the loop: last statement, then the leading statements again with returns
+       folding in the accumulator. Each iteration takes 16 bytes of return stack so
+       runaway recursion still reports stack exhaustion. */
+    const uint8_t *body_start = code.pos;
+    NativeAccumulator accumulate = {0};
+    unsigned acc = 0, acc_pass = 0, loop_pc = 0, original_base = base;
+    int rerun = 0;
+    if (base + 3 <= REGISTER_SLOTS) {
+        accumulate = native_accumulator(code, table, total, self);
+        if (accumulate.start) {
+            acc = base;
+            base += 3;
+            acc_pass = 1;
+        }
     }
     NativeBlock blocks[512];
     unsigned values[4096];
@@ -488,7 +570,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
     int saved = 0;
     {
         unsigned reads, writes;
-        if (native_scan(code.pos, code.end, &reads, &writes))
+        if (!acc_pass && native_scan(code.pos, code.end, &reads, &writes))
             clean = ((params < REGISTER_SLOTS ? 1u << params : 1u << REGISTER_SLOTS) - 1) & ~writes;
     }
     native_emit(jit, 0xcb000026);
@@ -499,8 +581,24 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
         native_emit(jit, 0x54000042);
         native_branch(jit, jit->exhausted);
     }
-    for (unsigned slot = params; slot < base; slot++) native_write(jit, slot, 31);
+    for (unsigned slot = params; slot < original_base; slot++) native_write(jit, slot, 31);
     for (;;) {
+        if (acc_pass && code.pos == accumulate.start && !resume.pos) {
+            native_check(!level && top == base);
+            if (rerun) {
+                native_branch(jit, loop_pc);
+                return;
+            }
+            if (acc_pass == 1) {
+                native_save(jit, &saved, 0);
+                native_emit(jit, 0xf8000001 | ((acc + 1) * 4) << 12);
+                if (accumulate.op == 0x71) native_emit(jit, 0x12800000 | (7 + acc));
+                else if (accumulate.op == 0x6c) native_emit(jit, 0x52800020 | (7 + acc));
+                else native_write(jit, acc, 31);
+                loop_pc = native_pc(jit);
+                acc_pass = 2;
+            }
+        }
         unsigned op = native_byte(&code);
         int immediate = 0;
         unsigned literal = 0;
@@ -605,6 +703,12 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
             case 0x0f: {
                 native_check(top == base + 1);
                 top--;
+                if (acc_pass == 2) {
+                    native_binary(jit, accumulate.op, 7 + acc, native_read(jit, values[top], 5), 5, 0);
+                    native_emit(jit, 0xf8400001 | ((acc + 1) * 4) << 12);
+                    native_return(jit, 5, saved);
+                    break;
+                }
                 native_return(jit, native_take(jit, values, top, base, 5), saved);
                 break;
             }
@@ -619,7 +723,29 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     code = table[index].leaf;
                     break;
                 }
-                int tail = !resume.pos && index != self && code.pos < code.end &&
+                if (acc_pass == 2 && code.pos == accumulate.after && !resume.pos) {
+                    unsigned count = table[index].params, arg0 = top - count;
+                    native_check(arg0 == base + 1);
+                    for (unsigned slot = arg0; slot < top; slot++)
+                        if (values[slot] != slot) {
+                            native_write(jit, slot, native_read(jit, values[slot], 4));
+                            values[slot] = slot;
+                        }
+                    /* Arguments are temporaries above every parameter, so any order works; the
+                       last one was just computed and can land in its parameter directly. */
+                    unsigned moved = count && top - 1 < REGISTER_SLOTS &&
+                                     native_retarget(jit, 7 + top - 1, 7 + count - 1);
+                    for (unsigned slot = 0; slot + moved < count; slot++)
+                        native_write(jit, slot, native_read(jit, arg0 + slot, 4));
+                    native_binary(jit, accumulate.op, 7 + acc, native_read(jit, values[base], 4), 7 + acc, 0);
+                    for (unsigned slot = params; slot < original_base; slot++) native_write(jit, slot, 31);
+                    native_emit(jit, 0xd1004021);
+                    top = base;
+                    code.pos = body_start;
+                    rerun = 1;
+                    break;
+                }
+                int tail = acc_pass != 2 && !resume.pos && index != self && code.pos < code.end &&
                            (*code.pos == 0x0f || (!level && *code.pos == 0x0b));
                 if (tail) {
                     unsigned count = table[index].params, arg0 = top - count;
@@ -655,7 +781,9 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     for (unsigned at = 0; at < level; at++)
                         if (blocks[at].kind == 3) { from = blocks[at].at; break; }
                     unsigned writes;
+                    if (acc_pass == 2) from = body_start;
                     if (!native_scan(from, code.end, &live, &writes)) live = UINT32_MAX;
+                    if (acc_pass == 2) live |= 1u << acc;
                     live &= (1u << (base < REGISTER_SLOTS ? base : REGISTER_SLOTS)) - 1;
                     for (unsigned slot = base; slot < top; slot++)
                         if (values[slot] < REGISTER_SLOTS) live |= 1u << values[slot];

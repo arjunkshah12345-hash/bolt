@@ -107,16 +107,16 @@ The JIT keeps the first eleven frame slots in registers, passes the first eleven
 
 `./bolt --bench-run example.ts fibonacci 25` reports the signed result, generated code bytes, out-of-line function count, JIT setup time, batch size and median/p95 execution nanoseconds per call. Setup includes decoding the internal module and preparing executable memory, not parsing the source. Both harnesses double the batch until 31 samples each take at least 100 µs or the batch reaches 65,536 calls. Every result must match the warm-up. Bolt restores arguments before each batch and between calls inside it; Rust uses `black_box` on inputs and outputs.
 
-Run `BASELINE=/path/to/older/bolt node native-bench.mjs --rust` with a baseline supporting `--bench-run`. Both the baseline and `--rust` are optional; without CLT `ld`, set `ZIG=/path/to/zig` to link the Rust control through `zig cc`. Apple M4, rustc 1.97.0 `-O -C target-cpu=native`, median of four process medians, alternating order, results checked against Wasm. Execution only, milliseconds. The stack JIT column is from an earlier run; the other two were measured together (2026-12-24, load average about 14):
+Run `BASELINE=/path/to/older/bolt node native-bench.mjs --rust` with a baseline supporting `--bench-run`. Both the baseline and `--rust` are optional; without CLT `ld`, set `ZIG=/path/to/zig` to link the Rust control through `zig cc`. Apple M4, rustc 1.97.0 `-O -C target-cpu=native`, median of four process medians, alternating order, results checked against Wasm. Execution only, milliseconds. The stack JIT column is from an earlier run; the other two were measured together (2026-12-24, load average about 26, so ranges overlap):
 
 | Workload | Stack JIT | Register JIT | Native Rust |
 | --- | ---: | ---: | ---: |
-| Mixer, 1M rounds | 7.4040 | 0.9660 | 0.9931 |
-| Branches, 500k iterations | 3.1035 | 0.6415 | 0.6404 |
-| Helper calls, 200k iterations | 1.3655 | 0.2520 | 0.2582 |
-| Recursive Fibonacci(25) | 0.5000 | 0.2735 | 0.1951 |
+| Mixer, 1M rounds | 7.4040 | 1.3185 | 1.5926 |
+| Branches, 500k iterations | 3.1035 | 0.9535 | 0.8857 |
+| Helper calls, 200k iterations | 1.3655 | 0.3405 | 0.4230 |
+| Recursive Fibonacci(25) | 0.5000 | 0.3080 | 0.2844 |
 
-On Fibonacci(32), alternating 15 process pairs, the register JIT takes 11.3 ms and Rust 8.7 ms. LLVM turns `f(n-1)+f(n-2)` into one call plus a loop; Bolt makes both calls.
+On Fibonacci(32), alternating 21 process pairs, the register JIT takes 9.16 ms and Rust 8.54 ms. Like LLVM, Bolt turns `return X OP self(args)` (OP one of `+ * & | ^`) into one call plus a loop, so `f(n-1)+f(n-2)` makes one call per iteration.
 
 Bolt uses conditional selects for short nontrapping assignments and replaces eligible positive countdown sums with arithmetic. The million-term sum took 2.6015 ms on the stack JIT, versus 4.852 ns on the register JIT and 0.808 ns on Rust. At this scale call and argument handling dominate; these are not loop throughput measurements.
 

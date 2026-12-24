@@ -134,7 +134,7 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Compile and execute never mixed in one “fastest” headline; Node Wasm execute and native-host execute both checksummed; Bolt JIT vs rustc `-O` vs Bun runtime documented as different hosts |
-| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table, 2026-12-24, load average about 14): mixer 0.97×, branches 1.00×, helper calls 0.98×, recursive Fibonacci(25) 1.40× (Fibonacci(32) 1.30×). `native-bench.mjs --host` with 21 rounds agrees: Bolt is at or ahead of rustc on mix, branches and calls. Fibonacci stays behind because LLVM rewrites `f(n-1)+f(n-2)` into one call plus a loop. An in-memory accumulator version was tried and ran about 20% slower, so it was dropped. Not a runtime crown until recursion closes; the machine was not idle, so re-run on a quiet one before quoting. |
+| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table, 2026-12-24, load average about 26): mixer 0.83×, branches 1.08×, helper calls 0.81×, recursive Fibonacci(25) 1.08× (Fibonacci(32) 1.07×). `native-bench.mjs --host` with 21 rounds at load about 14 agreed on mix, branches and calls. The JIT now applies LLVM's accumulator-recursion rewrite (`return X OP self(args)` becomes one call plus a loop), keeping the accumulator in a frame slot and charging 16 bytes of return stack per iteration so runaway recursion still traps. Within run noise of rustc on all four kernels, but the machine was not idle: re-run on a quiet one before claiming a win. |
 | **Commands** | `node rivals.mjs`; `node native-bench.mjs --host`; `node native-bench.mjs --rust`; `./bolt --bench-run example.ts fibonacci 25` |
 | **Evidence** | COMPARISON same-host native + rivals execute tables (**HISTORICAL**); README native measurements |
 | **Dependencies** | Bun; rustc; macOS ARM64 for Bolt JIT |
@@ -256,7 +256,7 @@
 
 | Gate | Why it blocks | Jump |
 | --- | --- | --- |
-| **G7** | Runtime even with `rustc -O` on loops and calls, still 1.3–1.4× behind on recursive Fibonacci | [G7](#g7-runtime-metrics-separate-from-compile) |
+| **G7** | Runtime within noise of `rustc -O` on four small kernels only; no quiet-machine or larger-program runtime evidence | [G7](#g7-runtime-metrics-separate-from-compile) |
 | **G13** | Narrow i32 dialect, not a general language | [G13](#g13-language-features) |
 | **G4 scale** | Real-code corpus is 26.8 KB, not a large codebase | [G4](#g4-real-corpora) |
 

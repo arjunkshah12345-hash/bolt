@@ -363,6 +363,29 @@ try {
                 if(p0<=0){return p1*7+p10-p12;}
                 return p12^manyB(p0-1,p12,${many.slice(1, 12).join(',')});
             }
+            export function fibLoop(n:i32):i32 { if(n<2){return n;} return fibLoop(n-1)+fibLoop(n-2); }
+            export function mulTree(n:i32,k:i32):i32 { if(n<=1){return k|1;} return mulTree(n-1,k+1)*mulTree(n-2,k^5); }
+            export function xorTree(n:i32,k:i32):i32 { if(n<=0){return k;} return (xorTree(n-1,k*3)+n)^xorTree(n-2,k-7); }
+            export function andTree(n:i32):i32 { if(n<=0){return -1-n;} return (andTree(n-1)|n)&andTree(n-3); }
+            export function orTree(n:i32):i32 { if(n<=0){return 0;} return orTree(n-2)|(1<<(n&31))|orTree(n-1); }
+            export function swapTree(a:i32,b:i32,n:i32):i32 { if(n<=0){return a-b;} return swapTree(b,a,n-2)+swapTree(b,a-1,n-1); }
+            export function localTree(n:i32):i32 {
+                let t=0;
+                let u=n*2;
+                if(n<3){ t=t+u; return t+1; }
+                while(t<n){ t=t+2; }
+                if(t>u){ return t; }
+                return u+localTree(n-2)+localTree(t-1-n+n-2);
+            }
+            export function divTree(n:i32,d:i32):i32 { if(n<=0){return 1;} return 100/d+divTree(n-1,d)+divTree(n-2,d-1); }
+            function leafHelp(v:i32):i32 { return v*3+1; }
+            function other(n:i32):i32 { return n+5; }
+            export function tailTree(n:i32):i32 {
+                if(n<=0){return other(n);}
+                if(n==7){return other(n*2);}
+                return leafHelp(tailTree(n-1))+tailTree(n-2);
+            }
+            export function runTree(n:i32):i32 { if(n<0){return 0;} return runTree(-1)+runTree(n+1); }
             export function runaway(n:i32):i32 { return n+runaway(n+1); }
             export function runawayPair(n:i32):i32 { if(n<0){return 0;} return runawayPair(-1)+runawayPair(n+1); }
             export function farBranches(n:i32):i32 {
@@ -391,6 +414,12 @@ try {
         for (const n of [0,1,2,7,500]) accCompare('swapAcc', 3, -11, n);
         for (const n of [0,1,2,9,40]) accCompare('swapMem', n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -11, 12);
         for (const n of [0,3,5,18]) accCompare('mixedAcc', n);
+        for (const n of [-5,0,1,2,3,10,24]) accCompare('fibLoop', n);
+        for (const n of [-1,0,1,2,5,17]) { accCompare('mulTree', n, 3); accCompare('xorTree', n, 0x2545f491); accCompare('andTree', n); accCompare('orTree', n); }
+        for (const n of [-1,0,1,2,5,16]) { accCompare('swapTree', 9, -4, n); accCompare('localTree', n); accCompare('tailTree', n); }
+        accCompare('divTree', 6, 9);
+        reject(/division by zero/, 'divTree', 12, 3);
+        reject(/stack exhausted/, 'runTree', 0);
         for (const n of [0,1,2,3,10,301]) { accCompare('rotA', 1, 2, 3, n); accCompare('tailA', 1, 2, 3, n); }
         for (const n of [0,1,2,12,13,40]) accCompare('manyA', n, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -11, 12);
         accCompare('divAcc', 50, 7);
