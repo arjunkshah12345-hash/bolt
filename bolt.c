@@ -44,6 +44,7 @@ typedef struct {
     Local locals[1024];
     uint16_t local_heads[1024], local_previous[1024];
     unsigned visible, slots, depth, arities[1025], type_count;
+    unsigned next_slot, max_slot;  /* Wasm local indices: block-scoped slots are reused */
     Buffer module, input_bytes;
     jmp_buf recovery;
     int watching, deferred, memory;
@@ -322,12 +323,15 @@ static unsigned declare(Compiler *ctx, Name name, int writable, uint32_t hash) {
     if (ctx->memory && memory_name(name)) fail_at(ctx, name, "reserved memory intrinsic");
     if (ctx->slots == 1024) fail_at(ctx, name, "too many locals");
     if (ctx->slots > LINEAR_LOCALS ? find_local_hashed(ctx, name, hash) : find_local(ctx, name, hash)) fail_at(ctx, name, "duplicate local");
-    ctx->locals[ctx->visible++] = (Local){name, ctx->slots, writable, hash};
+    unsigned index = ctx->next_slot++;
+    if (ctx->next_slot > ctx->max_slot) ctx->max_slot = ctx->next_slot;
+    ctx->locals[ctx->visible++] = (Local){name, index, writable, hash};
     if (ctx->slots == LINEAR_LOCALS) {
         memset(ctx->local_heads, 0, sizeof ctx->local_heads);
         for (unsigned pos = 0; pos < ctx->visible; pos++) index_local(ctx, pos);
     } else if (ctx->slots > LINEAR_LOCALS) index_local(ctx, ctx->visible - 1);
-    return ctx->slots++;
+    ctx->slots++;
+    return index;
 }
 
 static void enter(Compiler *ctx) { if (++ctx->depth > 256) fail(ctx, "nesting limit exceeded"); }
@@ -595,7 +599,7 @@ static void expression(Compiler *ctx, unsigned min) {
 static int block(Compiler *ctx, int loop_distance) {
     enter(ctx);
     need("{");
-    unsigned saved = ctx->visible;
+    unsigned saved = ctx->visible, saved_slot = ctx->next_slot;
     int returns = 0;
     while (*ctx->cursor != '}') {
         const char *statement = ctx->cursor;
@@ -661,6 +665,8 @@ static int block(Compiler *ctx, int loop_distance) {
         }
     }
     ctx->visible = saved;
+    /* Every declaration initializes its slot, so a closed scope's slots can be reused. */
+    if (ctx->depth > 1) ctx->next_slot = saved_slot;
     ctx->depth--;
     return returns;
 }
@@ -731,7 +737,8 @@ static void function(Compiler *ctx) {
     need("function");
     Name name = identifier(ctx);
     uint32_t fn_hash = ctx->ident_hash;
-    ctx->visible = ctx->slots = ctx->body.len = 0;
+    ctx->visible = ctx->slots = ctx->next_slot = ctx->max_slot = 0;
+    ctx->body.len = 0;
     need("(");
     if (!take(ctx, ")")) {
         do {
@@ -742,12 +749,12 @@ static void function(Compiler *ctx) {
         need(")");
     }
     need(":"); need("i32");
-    unsigned params = ctx->slots;
+    unsigned params = ctx->max_slot;
     register_function(ctx, name, params, published, fn_hash);
     size_t first = ctx->calls.len / sizeof(Call), offset = ctx->bodies.len;
     if (!block(ctx, -1)) fail(ctx, "missing return on some path");
     byte(&ctx->body, 0x0b);
-    unsigned extra = ctx->slots - params;
+    unsigned extra = ctx->max_slot - params;
     leb(&ctx->bodies, ctx->body.len + (extra ? 3 + (extra >= 128) : 1));
     byte(&ctx->bodies, extra != 0);
     if (extra) { leb(&ctx->bodies, extra); byte(&ctx->bodies, 0x7f); }
@@ -1021,8 +1028,21 @@ int main(int argc, char **argv) {
     }
     if (argc >= 4 && (!strcmp(argv[1], "--run") || !strcmp(argv[1], "--bench-run"))) {
         ctx->path = argv[2];
-        if (read_input(ctx, -1)) return 1;
-        compile(ctx);
+        size_t name_len = strlen(argv[2]);
+        if (name_len > 5 && !strcmp(argv[2] + name_len - 5, ".wasm")) {
+            /* A prebuilt module, e.g. from `bolt --project --memory`. */
+            FILE *file = fopen(argv[2], "rb");
+            if (!file) { perror(argv[2]); return 1; }
+            char chunk[65536];
+            size_t got;
+            while ((got = fread(chunk, 1, sizeof(chunk), file))) append(&ctx->module, chunk, got);
+            int failed = ferror(file);
+            fclose(file);
+            if (failed) { perror(argv[2]); return 1; }
+        } else {
+            if (read_input(ctx, -1)) return 1;
+            compile(ctx);
+        }
         native_run(ctx->module, argv[3], argc - 4, argv + 4, !strcmp(argv[1], "--bench-run"));
         return 0;
     }
@@ -1039,7 +1059,7 @@ int main(int argc, char **argv) {
     }
     int benchmark = argc == 3 && !strcmp(argv[1], "--bench");
     if (argc != 3 || !strcmp(argv[1], "--run") || !strcmp(argv[1], "--watch")) {
-        fprintf(stderr, "usage: bolt [--watch] input.ts output.wasm | bolt --bench input.ts | bolt --run|--bench-run input.ts export [args...] | bolt --fmt [--check] file.ts... | bolt --lsp\n");
+        fprintf(stderr, "usage: bolt [--watch] input.ts output.wasm | bolt --bench input.ts | bolt --run|--bench-run input.ts|module.wasm export [args...] | bolt --fmt [--check] file.ts... | bolt --lsp\n");
         return 2;
     }
     ctx->path = argv[benchmark ? 2 : 1];

@@ -426,6 +426,48 @@ try {
         reject(/division by zero/, 'divAcc', 50, 0);
         for (const n of [-3,0,4,5,9]) accCompare('farBranches', n);
         reject(/stack exhausted/, 'runaway', 0);
+        // Linear memory (`--project --memory` modules run through `--run module.wasm`).
+        const memoryInput = `${dir}/memory.ts`, memoryWasm = `${dir}/memory.wasm`;
+        writeFileSync(memoryInput, `
+            function bump(p:i32,v:i32):i32 { store32(p, load32(p)+v); return load32(p); }
+            function twice(p:i32):i32 { store8(p, bump(p, 3)); return bump(p, 5)+load8(p+1); }
+            export function at32(p:i32):i32 { return load32(p); }
+            export function at8(p:i32):i32 { return load8(p); }
+            export function put32(p:i32,v:i32):i32 { store32(p, v); return load32(p) ^ load8(p+1); }
+            export function put8(p:i32,v:i32):i32 { store8(p, v); return load8(p); }
+            export function leafy(p:i32,n:i32):i32 {
+                let s=0;
+                while(n>0){ s=s+twice(p+(n&7))+bump(1000, n); n=n-1; }
+                return s^load32(1000);
+            }
+            export function unaligned(n:i32):i32 {
+                let i=0;
+                while(i<n){ store32(i*3+1, i*2654435761); i=i+1; }
+                let h=0;
+                i=0;
+                while(i<n*3){ h=(h^load32(i))*16777619+load8(i); i=i+1; }
+                return h;
+            }
+        `);
+        invoke(['--project', '--memory', memoryWasm, memoryInput]);
+        const memoryExports = () => new WebAssembly.Instance(new WebAssembly.Module(readFileSync(memoryWasm))).exports;
+        function memoryCompare(name, ...args) {
+            assert.equal(invoke(['--run', memoryWasm, name, ...args.map(String)]), `${memoryExports()[name](...args)}\n`, `${name}(${args})`);
+        }
+        function memoryReject(name, ...args) {
+            assert.throws(() => memoryExports()[name](...args), WebAssembly.RuntimeError, `${name}(${args}) traps in Wasm`);
+            invoke(['--run', memoryWasm, name, ...args.map(String)], /memory access out of bounds/);
+        }
+        for (const p of [0, 1, 4093, 65532]) { memoryCompare('at32', p); memoryCompare('put32', p, -123456789); }
+        for (const p of [65533, 65535, 65536, -1, -4, 2147483647]) { memoryReject('at32', p); memoryReject('put32', p, 1); }
+        for (const p of [0, 65535]) { memoryCompare('at8', p); memoryCompare('put8', p, 0x1ff); }
+        for (const p of [65536, -1, -2147483648]) { memoryReject('at8', p); memoryReject('put8', p, 1); }
+        for (const n of [0, 1, 9, 300]) memoryCompare('leafy', 64, n);
+        for (const n of [0, 1, 5, 1000]) memoryCompare('unaligned', n);
+        const crypto = ['blake2s', 'chacha20', 'common', 'md5', 'sha1', 'sha256'].map(name => `corpus/crypto/${name}.ts`);
+        invoke(['--project', '--memory', memoryWasm, ...crypto, 'corpus/crypto-bench.ts']);
+        for (const name of ['benchSha256', 'benchSha1', 'benchMd5', 'benchBlake2s', 'benchChacha20'])
+            for (const [length, rounds] of [[0, 1], [55, 2], [64, 3], [65, 1], [1000, 2]]) memoryCompare(name, length, rounds);
         reject(/stack exhausted/, 'runawayPair', 0);
     }
     console.log('Native checks passed');
