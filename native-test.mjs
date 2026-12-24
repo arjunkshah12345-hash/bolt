@@ -448,6 +448,17 @@ try {
                 while(i<n*3){ h=(h^load32(i))*16777619+load8(i); i=i+1; }
                 return h;
             }
+            function churn(p:i32,n:i32):i32 { let i=0; while(i<n){ store32(p, load32(p)+5); i=i+1; } return n; }
+            export function cachedCall(u:i32):i32 { store32(8, u); let a=load32(8); let r=churn(8, 3); return load32(8)*3+a+r; }
+            export function cachedOverlap(u:i32):i32 { store32(8, u); store8(9, 127); let a=load32(8); store32(6, u); return a^load32(8)*7; }
+            export function cachedAlias(p:i32,u:i32):i32 { store32(8, u); store32(p, 5); return load32(8); }
+            export function cachedJoin(u:i32):i32 { store32(20, 1); if (u>0) { store32(20, u); } else { u=load32(20)+u; } return load32(20)+u; }
+            export function cachedLoop(n:i32):i32 {
+                store32(16, 0);
+                let i=0;
+                while(i<n){ if ((i&1)>0) { store32(16, load32(16)*3+i); } i=i+1; }
+                return load32(16);
+            }
         `);
         invoke(['--project', '--memory', memoryWasm, memoryInput]);
         const memoryExports = () => new WebAssembly.Instance(new WebAssembly.Module(readFileSync(memoryWasm))).exports;
@@ -464,6 +475,15 @@ try {
         for (const p of [65536, -1, -2147483648]) { memoryReject('at8', p); memoryReject('put8', p, 1); }
         for (const n of [0, 1, 9, 300]) memoryCompare('leafy', 64, n);
         for (const n of [0, 1, 5, 1000]) memoryCompare('unaligned', n);
+        // Constant-address words cached in registers must die at calls, overlapping or
+        // aliasing stores, and labels.
+        for (const u of [0, 10, -7, 0x12345678]) {
+            memoryCompare('cachedCall', u);
+            memoryCompare('cachedOverlap', u);
+            memoryCompare('cachedJoin', u);
+            for (const p of [4, 5, 8, 9, 11, 12]) memoryCompare('cachedAlias', p, u);
+        }
+        for (const n of [0, 1, 2, 7]) memoryCompare('cachedLoop', n);
         const crypto = ['blake2s', 'chacha20', 'common', 'md5', 'sha1', 'sha256'].map(name => `corpus/crypto/${name}.ts`);
         invoke(['--project', '--memory', memoryWasm, ...crypto, 'corpus/crypto-bench.ts']);
         for (const name of ['benchSha256', 'benchSha1', 'benchMd5', 'benchBlake2s', 'benchChacha20'])

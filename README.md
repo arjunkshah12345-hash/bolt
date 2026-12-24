@@ -120,17 +120,17 @@ On Fibonacci(32), alternating 21 process pairs, the register JIT takes 9.16 ms a
 
 Bolt uses conditional selects for short nontrapping assignments and replaces eligible positive countdown sums with arithmetic. The million-term sum took 2.6015 ms on the stack JIT, versus 4.852 ns on the register JIT and 0.808 ns on Rust. At this scale call and argument handling dominate; these are not loop throughput measurements.
 
-Real code: `node crypto-bench.mjs` runs the crypto corpus through `corpus/crypto-bench.ts` (16 KiB input, 4 rounds) on the JIT, on Node/V8 Wasm, and as Rust generated from the same source by `bolt-to-rust.mjs` (wrapping arithmetic, Wasm shift and trap semantics, the same bounds-checked 64 KiB memory) under rustc 1.97.0 `-O -C target-cpu=native`. All three must return the same checksum. Median of 5 rotating rounds, microseconds, Apple M4 at load average about 50 (2026-12-24), so read the ratios rather than the absolute values:
+Real code: `node crypto-bench.mjs` runs the crypto corpus through `corpus/crypto-bench.ts` (16 KiB input, 4 rounds) on the JIT, on Node/V8 Wasm, and as Rust generated from the same source by `bolt-to-rust.mjs` (wrapping arithmetic, Wasm shift and trap semantics, the same bounds-checked 64 KiB memory) under rustc 1.97.0 `-O -C target-cpu=native`. All three must return the same checksum. Median of 7 rotating rounds, microseconds, Apple M4 at load average about 60 (2026-12-24), so read the ratios rather than the absolute values:
 
 | Kernel | Bolt JIT | rustc -O | Node Wasm |
 | --- | ---: | ---: | ---: |
-| SHA-256 | 599 | 431 | 814 |
-| SHA-1 | 441 | 337 | 364 |
-| MD5 | 321 | 395 | 331 |
-| BLAKE2s | 740 | 287 | 898 |
-| ChaCha20 | 833 | 244 | 802 |
+| SHA-256 | 761 | 613 | 975 |
+| SHA-1 | 621 | 595 | 525 |
+| MD5 | 374 | 431 | 367 |
+| BLAKE2s | 717 | 330 | 1630 |
+| ChaCha20 | 629 | 281 | 1421 |
 
-BLAKE2s and ChaCha20 keep their state in linear memory; LLVM promotes those fixed addresses to registers, Bolt still loads and stores them.
+BLAKE2s and ChaCha20 keep their state in linear memory at fixed addresses. Between labels the JIT holds those words in spare registers (stores still write through), which made BLAKE2s 1.85× and ChaCha20 2.1× faster in an alternating A/B against the previous build. LLVM also keeps them in registers across loop iterations, and that is the remaining gap. `node memory-fuzz.mjs` compares random memory programs against Wasm.
 
 `BASELINE=.tools/pre-tail node native-bench.mjs` on the workloads above was flat within run noise (mixer 1.419 vs 1.395 ms; branches 1.438 vs 1.474 ms; helper calls 0.507 vs 0.502 ms; Fibonacci 0.618 vs 0.552 ms). Mutual even/odd at depth 2,000 took 17.750 µs before tail calls and 4.648 µs after (median of 12 process medians, alternating order), with generated code 260 → 212 bytes. Depth 400,000 exhausted the pre-tail stack JIT and completed after; depth 5,000,000 also completed. Division traps through a tail call and self-recursive `recurse` still report stack exhaustion. SHA-256 `2fbf6f5aa3e19af35af2953fbaf7327d1287715f48db71ba336dd694b223ed20`; baseline `a709ce0e8a351f4eeda54fe0a8a482db907ce7247e0f3b42edaa0c4ea8911530`.
 

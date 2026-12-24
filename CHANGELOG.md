@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- ARM64 JIT caches constant-address memory words in spare registers between labels (write-through; invalidated by overlapping or variable-address stores, real calls and branch targets) and reads cached operands directly. BLAKE2s runs 1.85× and ChaCha20 2.1× faster; JIT setup time is unchanged within noise. `memory-fuzz.mjs` compares random memory programs (overlapping, aliasing, branches, loops, leaves, calls) against Wasm.
 - ARM64 JIT runs `--memory` modules: `bolt --run|--bench-run module.wasm export args` takes a prebuilt Bolt module, maps its declared memory and lowers `load8/load32/store8/store32` with bounds checks (constant in-bounds addresses use fixed offsets and no check). `native-test.mjs` checks every access width at the memory edge, negative addresses, and the crypto drivers against Wasm.
 - `corpus/crypto-bench.ts`, `bolt-to-rust.mjs` and `crypto-bench.mjs`: runtime of the crypto corpus on the JIT, Node/V8 Wasm and the same source translated to Rust under rustc `-O`, with matching checksums required.
 - `corpus/crypto/`: SHA-256, SHA-1, MD5, BLAKE2s-256 and ChaCha20 transcribed from FIPS 180-4 and RFCs 1321, 7693 and 8439 as a 6-file `--project --memory` build (22.5 KB). `corpus/crypto-check.mjs` checks published vectors and 1,040 random inputs against OpenSSL; it and `corpus/hashes-check.mjs` now run in CI.
