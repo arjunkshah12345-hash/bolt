@@ -453,6 +453,33 @@ try {
             export function cachedOverlap(u:i32):i32 { store32(8, u); store8(9, 127); let a=load32(8); store32(6, u); return a^load32(8)*7; }
             export function cachedAlias(p:i32,u:i32):i32 { store32(8, u); store32(p, 5); return load32(8); }
             export function cachedJoin(u:i32):i32 { store32(20, 1); if (u>0) { store32(20, u); } else { u=load32(20)+u; } return load32(20)+u; }
+            function peek(p:i32):i32 { let i=0; let s=0; while(i<1){ s=load32(p); i=i+1; } return s; }
+            export function dirtyByte(u:i32):i32 { store32(32, u); return load8(33) + load8(32)*3; }
+            export function dirtyUnaligned(u:i32):i32 { store32(36, u); store32(40, u ^ 99); return load32(38); }
+            export function dirtyAlias(p:i32,u:i32):i32 { store32(44, u); return load32(p) + load8(p+1); }
+            export function dirtyCall(u:i32):i32 { store32(48, u); return peek(48) + 1; }
+            function setter(u:i32):i32 { store32(52, u); store32(56, u*3); return 0; }
+            export function dirtyReturn(u:i32):i32 { let r=setter(u); let q=peek(52); return q + peek(56)*7 + r; }
+            export function dirtyStoreByte(u:i32):i32 { store32(60, u); store8(61, 7); return load32(60); }
+            export function dirtyNearByte(u:i32):i32 { store32(76, u); let v=u+load32(100); store8(73, 9); return v ^ load32(72) ^ load32(76)*7; }
+            export function dirtyLoop(n:i32):i32 {
+                store32(64, 1); store32(68, 2);
+                let i=0;
+                while(i<n){ store32(64, load32(64)+load32(68)); store32(68, load32(64)^i); i=i+1; }
+                return peek(64)*31 + peek(68);
+            }
+            export function dirtyEvict(u:i32):i32 {
+                let i=0;
+                while(i<40){ store32(128+i*0, u+i); i=i+1; }
+                store32(200,u); store32(204,u+1); store32(208,u+2); store32(212,u+3); store32(216,u+4); store32(220,u+5);
+                store32(224,u+6); store32(228,u+7); store32(232,u+8); store32(236,u+9); store32(240,u+10); store32(244,u+11);
+                store32(248,u+12); store32(252,u+13); store32(256,u+14); store32(260,u+15); store32(264,u+16); store32(268,u+17);
+                store32(272,u+18); store32(276,u+19);
+                let s=0;
+                i=200;
+                while(i<280){ s=s*3+peek(i); i=i+4; }
+                return s;
+            }
             export function cachedLoop(n:i32):i32 {
                 store32(16, 0);
                 let i=0;
@@ -484,6 +511,13 @@ try {
             for (const p of [4, 5, 8, 9, 11, 12]) memoryCompare('cachedAlias', p, u);
         }
         for (const n of [0, 1, 2, 7]) memoryCompare('cachedLoop', n);
+        // Write-back: dirty words must reach memory before byte, unaligned, aliasing or
+        // out-of-line reads, before calls and returns, at loop exits and on eviction.
+        for (const u of [0, 5, -1, 0x12345678]) {
+            for (const name of ['dirtyByte', 'dirtyUnaligned', 'dirtyCall', 'dirtyReturn', 'dirtyStoreByte', 'dirtyNearByte', 'dirtyEvict']) memoryCompare(name, u);
+            for (const p of [42, 44, 45, 47]) memoryCompare('dirtyAlias', p, u);
+        }
+        for (const n of [0, 1, 3, 10]) memoryCompare('dirtyLoop', n);
         const crypto = ['blake2s', 'chacha20', 'common', 'md5', 'sha1', 'sha256'].map(name => `corpus/crypto/${name}.ts`);
         invoke(['--project', '--memory', memoryWasm, ...crypto, 'corpus/crypto-bench.ts']);
         for (const name of ['benchSha256', 'benchSha1', 'benchMd5', 'benchBlake2s', 'benchChacha20'])
