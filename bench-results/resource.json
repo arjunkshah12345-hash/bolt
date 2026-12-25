@@ -4,9 +4,9 @@
     "node": "v25.3.0",
     "rounds": 7,
     "bolt": "./bolt",
-    "rustc": "/Users/arjunkshah21/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc",
+    "rustc": "~/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc",
     "zig": ".toolchain-private/ziglang-0.17.1/extract/ziglang/zig",
-    "bun": "/Users/arjunkshah21/.bun/bin/bun"
+    "bun": "~/.bun/bin/bun"
   },
   "rows": [
     {
