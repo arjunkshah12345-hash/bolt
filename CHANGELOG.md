@@ -7,6 +7,7 @@
 - ARM64 JIT: variable rotates `(x << r) | (x >>> (32 - r))` and `(x >>> r) | (x << (32 - r))` lower to `neg` + `ror` or a single `ror` instead of five instructions (Wasm and `rorv` both mask the count to 5 bits). MD5 runs about 10% faster.
 - ARM64 JIT: more registers for cached memory words. x6 (division and select scratch, never handed out as an operand) and x30 (once the return address is saved) join the cache, and a loop whose first lowering never wrote some operand-stack registers is lowered again with them lent to the cache. BLAKE2s pins 13 of its 16 state words instead of 8; BLAKE2s and ChaCha20 run about 6% faster. `memory-fuzz.mjs` now generates `/` and `%`.
 - ARM64 JIT: `~x & y`, `y | ~x` and `y ^ ~x` on an operand-stack temporary become one `bic`, `orn` or `eon` instead of `mvn` plus the operation (an inverted local is left alone). SHA-256, SHA-1 and MD5 run about 3% faster.
+- ARM64 JIT: inside `while (i < C)` where `i` starts from a small constant and only grows by constant steps, `c + i * 4` loads and stores (and `c + (i ± k) * 4` stores) become one `add` and a `uxtw #2` scaled access instead of shift, add and access: `i` stays in [0, 2^20), so the sum cannot wrap. Loads of `(i - k)` words, which sit on store-forwarding chains, keep the old form because the scaled form measured slower there. SHA-256 runs about 2% faster. `memory-fuzz.mjs` now generates indexed accesses on loop counters, including negative starts and addresses near the end of memory.
 
 ## 0.2.0 — 2026-12-25
 

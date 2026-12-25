@@ -14,7 +14,10 @@ extern void pthread_jit_write_protect_np(int enabled);
 
 typedef struct { const uint8_t *pos, *end; } NativeReader;
 typedef struct { unsigned params, start, calls, tails, inspected, nested; NativeReader body, leaf; } NativeFunction;
-typedef struct { unsigned kind, start, exits, body; const uint8_t *at, *cond; } NativeBlock;
+/* nn_in: jit->nonneg when the block opened; nn_writes: locals written inside it; bounded: for a
+   loop, its induction local proven in [0, 2^20) everywhere inside; inner: bounded bits of the
+   loop that is a block's only content, true at the block's end. */
+typedef struct { unsigned kind, start, exits, body; const uint8_t *at, *cond; unsigned nn_in, nn_writes, bounded, inner; } NativeBlock;
 typedef struct {
     Buffer code;
     unsigned unreachable, zero, overflow, exhausted, bounds, exit;
@@ -31,6 +34,8 @@ typedef struct {
     unsigned spare21;  /* w21 is free when byte accesses compare against an immediate */
     unsigned spare30;  /* x30 is free once the return address is saved (calls are barriers) */
     unsigned dying;    /* registers of operand-stack temporaries the current operation consumes */
+    unsigned nonneg;   /* locals 0..31 known to hold a value in [0, 2^20) here */
+    unsigned scaled;   /* operand slots 0..31 holding an index that memory ops scale by 4 */
     unsigned guard;    /* memory sits in a 4 GiB + 64 KiB reservation: out-of-bounds accesses fault */
     unsigned label_pc;
     unsigned written[32];  /* pc of the last instruction whose Rd field named each register */
@@ -765,6 +770,76 @@ static const uint8_t *native_loop_end(const uint8_t *pos, const uint8_t *end, Na
 }
 
 /* Does the block starting at pos (just past its blocktype) contain a call? 1 if unsure. */
+/* Increments of local i in a loop body (pos just inside the loop): every write to i must be
+   `local.get i; i32.const 1..63; i32.add; local.set i` outside nested loops. -1 otherwise. */
+static int native_increments(const uint8_t *pos, const uint8_t *end, unsigned i) {
+    unsigned depth = 0, loops = 0, loop_at[64];
+    int count = 0;
+    while (pos < end) {
+        if (pos + 7 <= end && pos[0] == 0x20 && pos[1] == i && pos[2] == 0x41 && pos[3] >= 1 && pos[3] < 64 &&
+            pos[4] == 0x6a && pos[5] == 0x21 && pos[6] == i) {
+            if (loops) return -1;
+            count++;
+            pos += 7;
+            continue;
+        }
+        unsigned op = *pos++;
+        if (op == 0x21 || op == 0x22) {
+            if (pos >= end || *pos == i || (*pos & 0x80)) return -1;
+            pos++;
+        } else if (op == 0x02 || op == 0x03 || op == 0x04) {
+            if (pos++ >= end || depth >= 64) return -1;
+            if (op == 0x03) loops++;
+            loop_at[depth++] = op == 0x03;
+        } else if (op == 0x0b) {
+            if (!depth) return count;
+            loops -= loop_at[--depth];
+        } else if (native_memory_op(op)) {
+            if (!(pos = native_skip(pos, end)) || !(pos = native_skip(pos, end))) return -1;
+        } else if (op == 0x0c || op == 0x0d || op == 0x10 || op == 0x41 || op == 0x20) {
+            if (!(pos = native_skip(pos, end))) return -1;
+        } else if (!(op == 0x00 || op == 0x01 || op == 0x05 || op == 0x0f || op == 0x1a || op == 0x1b ||
+                     (op >= 0x45 && op <= 0x78))) return -1;
+    }
+    return -1;
+}
+
+/* From just after an address expression: is the value now on top consumed by i32.store (after
+   its value operand), with nothing else reading it? */
+static int native_store_follows(const uint8_t *pos, const uint8_t *end, NativeFunction *table, unsigned total) {
+    int depth = 1;
+    while (pos < end) {
+        unsigned op = *pos++;
+        int pop = 0, push = 0;
+        if (op == 0x20 || op == 0x41) {
+            if (!(pos = native_skip(pos, end))) return 0;
+            push = 1;
+        } else if (op == 0x28 || op == 0x2d) {
+            if (!(pos = native_skip(pos, end)) || !(pos = native_skip(pos, end))) return 0;
+            pop = push = 1;
+        } else if (op == 0x36 || op == 0x3a) {
+            if (!(pos = native_skip(pos, end)) || !(pos = native_skip(pos, end))) return 0;
+            return op == 0x36 && depth == 2;
+        } else if (op == 0x10) {
+            unsigned callee = 0, shift = 0;
+            do {
+                if (pos >= end || shift > 28) return 0;
+                callee |= (*pos & 127u) << shift;
+                shift += 7;
+            } while (*pos++ & 128);
+            if (callee >= total) return 0;
+            pop = (int)table[callee].params;
+            push = 1;
+        } else if (op == 0x45) pop = push = 1;
+        else if ((op >= 0x46 && op <= 0x4e) || (op >= 0x6a && op <= 0x78)) { pop = 2; push = 1; }
+        else if (op == 0x1b) { pop = 3; push = 1; }
+        else return 0;
+        if (depth - pop < 1) return 0;  /* something else would read the address */
+        depth += push - pop;
+    }
+    return 0;
+}
+
 static int native_block_calls(const uint8_t *pos, const uint8_t *end) {
     unsigned depth = 1;
     while (pos < end) {
@@ -849,6 +924,19 @@ static int native_selectable(NativeReader code) {
         if (code.pos == code.end || native_byte(&code) != (arm ? 0x0b : 0x05)) return 0;
     }
     return 1;
+}
+
+/* Every local.set, fused or not, records the write in the open blocks; only a small constant
+   keeps the local known nonnegative. */
+static void native_written(NativeJit *jit, NativeBlock *blocks, unsigned level, unsigned slot, int nonneg) {
+    if (slot >= 32) return;
+    /* A write after an inner bounded loop closed voids what that loop proved. */
+    for (unsigned at = 0; at < level; at++) {
+        blocks[at].nn_writes |= 1u << slot;
+        blocks[at].inner &= ~(1u << slot);
+    }
+    if (nonneg) jit->nonneg |= 1u << slot;
+    else jit->nonneg &= ~(1u << slot);
 }
 
 static int native_reduction(NativeJit *jit, NativeReader *input, unsigned base, unsigned *exits) {
@@ -998,11 +1086,13 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
     unsigned spill_mask = 0, spill_level = 0;
     unsigned pin_free = 0, pin_round = 0;  /* temporaries the first pass never wrote */
     jit->extras = 0;
+    jit->nonneg = jit->scaled = 0;
     struct {
         const uint8_t *pos;
         size_t len;
         unsigned top, queued;
         int saved;
+        unsigned nonneg;
         unsigned *links;
         NativeBlock *blocks;
     } pin_snap = {0};
@@ -1040,6 +1130,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
             }
         }
         jit->spare30 = saved;
+        if (top < 32 && (jit->scaled >> top)) native_error("internal error: scaled index read as a value");
         unsigned op = native_byte(&code);
         int immediate = 0;
         unsigned literal = 0;
@@ -1211,13 +1302,16 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     if (store) native_barrier(jit);  /* may alias any cached word */
                     else native_flush(jit);
                     unsigned address = native_read(jit, values[--top], 4);
+                    unsigned scaled = top < 32 && (jit->scaled >> top & 1) ? 1u << 12 : 0;
+                    if (top < 32) jit->scaled &= ~(1u << top);
+                    native_check(!scaled || (wide && jit->guard));
                     if (jit->guard) {
                         /* Every 32-bit address plus the access width lands inside the reservation;
                            past `bytes` it faults and native_fault resumes at the bounds trap. */
                     } else if (!wide && jit->spare21) native_emit(jit, 0x7140001f | (jit->memory * 16) << 10 | address << 5);
                     else native_emit(jit, 0x6b00001f | (wide ? 20u : 21u) << 16 | address << 5);
                     if (!jit->guard) native_branch_if(jit, 2, jit->bounds);
-                    access = (wide ? 0xb8604800u : 0x38604800u) | address << 16 | 19u << 5;
+                    access = (wide ? 0xb8604800u : 0x38604800u) | address << 16 | 19u << 5 | scaled;
                 }
                 if (store) {
                     native_emit(jit, (access & ~0x00400000u) | value);
@@ -1232,7 +1326,11 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
             case 0x02: case 0x03: case 0x04:
                 native_check(level < 512 && native_byte(&code) == 0x40);
                 if (op == 0x03 && level && blocks[level - 1].kind == 0x02 && top == base &&
-                    native_reduction(jit, &code, base, &blocks[level - 1].exits)) break;
+                    native_reduction(jit, &code, base, &blocks[level - 1].exits)) {
+                    jit->nonneg = 0;
+                    for (unsigned at = 0; at < level; at++) blocks[at].nn_writes = ~0u, blocks[at].inner = 0;
+                    break;
+                }
                 int pin_start = 0;
                 if (op == 0x03 && !pin_pass && !acc_pass && !inlined && !select_arm && jit->memory && top == base) {
                     pin_snap.pos = code.pos - 2;
@@ -1240,6 +1338,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     pin_snap.top = top;
                     pin_snap.queued = jit->queued;
                     pin_snap.saved = saved;
+                    pin_snap.nonneg = jit->nonneg;
                     pin_snap.links = malloc(sizeof(unsigned) * 2 * (total ? total : 1));
                     pin_snap.blocks = malloc(sizeof(NativeBlock) * (level ? level : 1));
                     if (!pin_snap.links || !pin_snap.blocks) native_error("out of memory");
@@ -1293,8 +1392,27 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                         jit->label_pc = first;
                     }
                 }
-                blocks[level] = (NativeBlock){op, native_pc(jit), 0, 0, code.pos, NULL};
+                blocks[level] = (NativeBlock){op, native_pc(jit), 0, 0, code.pos, NULL, 0, 0, 0, 0};
+                blocks[level].nn_in = jit->nonneg;
                 if (op == 0x03 && level && blocks[level - 1].kind == 0x02) blocks[level].cond = native_rotatable(code);
+                if (op == 0x03) {
+                    /* Back edges join at the loop start: forget locals the loop writes, after
+                       proving `while (i < C)` keeps an increasing i in [0, 2^20). */
+                    int safe;
+                    unsigned reads, writes;
+                    const uint8_t *loop_end = native_loop_end(code.pos, code.end, table, total, &safe);
+                    const uint8_t *p = blocks[level].cond;
+                    if (loop_end && native_scan(code.pos, loop_end, &reads, &writes, -1)) {
+                        if (p && !acc_pass && !inlined && p[2] == 0x41 && p[1] < 32 && (jit->nonneg >> p[1] & 1) &&
+                            (p[native_cond_op(p)] == 0x48 || p[native_cond_op(p)] == 0x4c) &&
+                            blocks[level - 1].at == code.pos - 2 && loop_end < code.end && *loop_end == 0x0b) {
+                            int count = native_increments(code.pos, loop_end, p[1]);
+                            if (count >= 0 && native_cond_imm(p) + 1 + 64u * (unsigned)count < (1u << 20))
+                                blocks[level].bounded = 1u << p[1];
+                        }
+                        jit->nonneg &= ~writes;
+                    } else jit->nonneg = 0;
+                }
                 if (op == 0x04) {
                     native_check(top == base + 1);
                     unsigned condition = native_read(jit, values[--top], 5);
@@ -1316,6 +1434,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 native_check(level && top == base && blocks[level - 1].kind == 4);
                 NativeBlock *branch = &blocks[level - 1];
                 native_patch(jit, branch->exits, native_pc(jit) + 1, 0x14000000);
+                jit->nonneg = branch->nn_in & ~branch->nn_writes;  /* the else arm starts from the if */
                 branch->kind = 5;
                 branch->exits = 0;
                 native_link(jit, &branch->exits);
@@ -1363,6 +1482,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                         jit->code.len = pin_snap.len;
                         jit->queued = pin_snap.queued;
                         saved = pin_snap.saved;
+                        jit->nonneg = pin_snap.nonneg;
                         top = pin_snap.top;
                         level = pin_level;
                         for (unsigned at = 0; at < total; at++) {
@@ -1384,6 +1504,11 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     free(pin_snap.blocks);
                 }
                 native_patch(jit, blocks[--level].exits, native_pc(jit), 0x14000000);
+                {
+                    NativeBlock *closed = &blocks[level];
+                    jit->nonneg = (jit->nonneg & closed->nn_in & ~closed->nn_writes) | closed->inner | closed->bounded;
+                    if (closed->kind == 3 && closed->bounded && level) blocks[level - 1].inner |= closed->bounded;
+                }
                 if ((spill_mask || jit->extras) && level == spill_level) {
                     for (unsigned slot = 0; slot < REGISTER_SLOTS; slot++)
                         if (spill_mask >> slot & 1) native_load(jit, NATIVE_REG(slot), slot);
@@ -1574,9 +1699,64 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 native_check(slot < base);
                 if (op == 0x20) {
                     native_check(top < 4096);
+                    unsigned bounded = 0;
+                    for (unsigned at = 0; at < level; at++)
+                        if (blocks[at].kind == 3) bounded |= blocks[at].bounded;
+                    if (jit->guard && !select_arm && slot < 32 && slot < REGISTER_SLOTS && (bounded >> slot & 1)) {
+                        /* c + (i +- k) * 4 with i in [0, 2^20) never wraps, so the address is
+                           (i + (c +- 4k)/4) scaled by the load or store: one add, no shift. */
+                        const uint8_t *q = code.pos, *end = code.end;
+                        uint32_t adj = 0, d;
+                        int64_t sum = -1;
+                        unsigned slot_at = top;
+                        if (q + 1 < end && q[0] == 0x41) {
+                            const uint8_t *r = q + 1;
+                            if (native_peek_leb(&r, end, &adj) && r < end && (*r == 0x6a || *r == 0x6b)) {
+                                adj = *r == 0x6a ? adj : 0u - adj;
+                                q = r + 1;
+                            } else adj = 0;
+                        }
+                        if (q + 2 < end && q[0] == 0x41 && ((q[1] == 4 && q[2] == 0x6c) || (q[1] == 2 && q[2] == 0x74))) {
+                            q += 3;
+                            int64_t scaled_adj = (int64_t)(int32_t)adj * 4;
+                            if (q < end && *q == 0x6a && top > base && native_is_const(values[top - 1])) {
+                                sum = (int64_t)(int32_t)native_constant(jit, values[top - 1]) + scaled_adj;
+                                slot_at = top - 1;
+                                q++;
+                            } else if (q < end && *q == 0x41) {
+                                const uint8_t *r = q + 1;
+                                if (native_peek_leb(&r, end, &d) && r < end && *r == 0x6a) {
+                                    sum = (int64_t)(int32_t)d + scaled_adj;
+                                    q = r + 1;
+                                }
+                            }
+                        }
+                        int consumer = 0;
+                        if (sum >= 0 && sum < 16384 && !(sum & 3) && slot_at < REGISTER_SLOTS && slot_at < 32 && q < end) {
+                            if (*q == 0x28) {
+                                const uint8_t *r = q + 1;
+                                uint32_t align, offset;
+                                /* Loads of an earlier iteration's word (adj != 0) sit on a store-forwarding
+                                   chain, where the scaled form measured slower (SHA-1 schedule, 8%). */
+                                consumer = !adj && native_peek_leb(&r, end, &align) && native_peek_leb(&r, end, &offset) && align <= 2 && !offset;
+                            } else consumer = native_store_follows(q, end, table, total);
+                        }
+                        if (consumer) {
+                            unsigned dest = NATIVE_REG(slot_at), src = NATIVE_REG(slot);
+                            if (sum) native_emit(jit, 0x11000000u | (unsigned)(sum >> 2) << 10 | src << 5 | dest);
+                            else native_emit(jit, 0x2a0003e0u | src << 16 | dest);
+                            values[slot_at] = slot_at;
+                            top = slot_at + 1;
+                            jit->scaled |= 1u << slot_at;
+                            code.pos = q;
+                            break;
+                        }
+                    }
                     values[top++] = slot;
                 } else {
                     native_check(top == base + 1);
+                    uint32_t k = native_is_const(values[top - 1]) ? native_constant(jit, values[top - 1]) : 1u << 31;
+                    native_written(jit, blocks, level, slot, k < (1u << 20) && !select_arm);
                     if (!select_arm && slot < REGISTER_SLOTS && native_is_const(values[top - 1])) {
                         top--;
                         native_const(jit, NATIVE_REG(slot), native_constant(jit, values[top]));
@@ -1623,6 +1803,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     code.pos++;
                     slot = native_uint(&code);
                     native_check(slot < base);
+                    native_written(jit, blocks, level, slot, 0);
                 } else {
                     values[top] = top;
                     slot = top++;
@@ -1687,6 +1868,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                         code.pos++;
                         slot = native_uint(&code);
                         native_check(slot < base);
+                        native_written(jit, blocks, level, slot, 0);
                         top--;
                     } else values[slot] = slot;
                     unsigned dest = slot < REGISTER_SLOTS ? NATIVE_REG(slot) : 5;
@@ -1732,7 +1914,8 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     code.pos += 2;
                     top--;
                     if (!saved && native_block_calls(code.pos, code.end)) native_save(jit, &saved, clean);
-                    blocks[level] = (NativeBlock){4, native_pc(jit), 0, 0, code.pos, NULL};
+                    blocks[level] = (NativeBlock){4, native_pc(jit), 0, 0, code.pos, NULL, 0, 0, 0, 0};
+                    blocks[level].nn_in = jit->nonneg;
                     if (native_short(code)) native_link_short(jit, &blocks[level].exits, 0x80000000 | (native_condition(op) ^ 1) << 26);
                     else {
                         native_emit(jit, 0x54000040 | native_condition(op));
@@ -1755,6 +1938,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     code.pos++;
                     slot = native_uint(&code);
                     native_check(slot < base);
+                    native_written(jit, blocks, level, slot, 0);
                     top--;
                 } else values[slot] = slot;
                 unsigned dest = slot < REGISTER_SLOTS ? NATIVE_REG(slot) : 5;
