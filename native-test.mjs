@@ -486,6 +486,21 @@ try {
                 while(i<n){ if ((i&1)>0) { store32(16, load32(16)*3+i); } i=i+1; }
                 return load32(16);
             }
+            export function scaledStacked(x:i32):i32 { return 256 + (x - 3) * 4; }
+            export function scaledTrailing(x:i32):i32 { return (x + 7) * 8 + 4000; }
+            export function scaledNegative(x:i32):i32 { return (x - 600) * 4 + 100; }
+            export function scaledZero(x:i32):i32 { return ((x - 100) << 4) + 1600; }
+            export function scaledWide(x:i32):i32 { return 16 + (x - 1000) * 2; }
+            export function scaledLoad(i:i32):i32 { return load32(256 + (i - 3) * 4) ^ load32((i + 2) * 4 + 8); }
+            export function bigLoops(n:i32):i32 {
+                let i=0; let s=0;
+                while (i < 1000) { s = s + i*n; i = i + 1; }
+                while (i <= 4095) { s = s ^ i; i = i + 1; }
+                while (i < 4100) { s = s + 1; i = i + 1; }
+                let j=n;
+                while (j > 300) { j = j - 7; s = s + j; }
+                return s;
+            }
         `);
         invoke(['--project', '--memory', memoryWasm, memoryInput]);
         const memoryExports = () => new WebAssembly.Instance(new WebAssembly.Module(readFileSync(memoryWasm))).exports;
@@ -511,6 +526,13 @@ try {
             for (const p of [4, 5, 8, 9, 11, 12]) memoryCompare('cachedAlias', p, u);
         }
         for (const n of [0, 1, 2, 7]) memoryCompare('cachedLoop', n);
+        // (x +- c) * 2^s + d folds to (x << s) + (d +- c*2^s) only because i32 wraps: check the
+        // edges, and addresses that are in bounds only after wrapping.
+        for (const x of [0, 3, 600, 1000, -1, 2147483647, -2147483648, 0x40000000, 0x1fffffff])
+            for (const name of ['scaledStacked', 'scaledTrailing', 'scaledNegative', 'scaledZero', 'scaledWide']) memoryCompare(name, x);
+        for (const i of [3, 100, 16000, 1073741827, -1073741821, 2147483647]) memoryCompare('scaledLoad', i);
+        for (const i of [-100, 16384, 0x20000000]) memoryReject('scaledLoad', i);
+        for (const n of [0, 1, 300, 301, 5000, -3]) memoryCompare('bigLoops', n);
         // Write-back: dirty words must reach memory before byte, unaligned, aliasing or
         // out-of-line reads, before calls and returns, at loop exits and on eviction.
         for (const u of [0, 5, -1, 0x12345678]) {

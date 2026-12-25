@@ -21,6 +21,8 @@ typedef struct {
     unsigned *queue, queued, memory;
     Buffer constants;  /* append-only pool for values tagged NATIVE_CONST, reset per function */
     uint32_t rotate;
+    const uint8_t *fold_at;  /* the i32.add whose immediate absorbs fold_add (see native_scaled) */
+    uint32_t fold_add;
     /* Write-through cache of constant-address words held in spare temporary registers. An
        entry is live while no label has been placed since `pc` and nothing has written its
        register since. */
@@ -265,6 +267,50 @@ static int native_immediate(unsigned op, unsigned value) {
     }
     return value < 4096 && (op == 0x6a || op == 0x6b || op == 0x46 || op == 0x47 ||
            op == 0x48 || op == 0x4a || op == 0x4c || op == 0x4e);
+}
+
+/* Signed LEB at *p before end, without trapping on truncation; 0 if malformed. */
+static int native_peek_leb(const uint8_t **p, const uint8_t *end, uint32_t *out) {
+    uint32_t value = 0;
+    for (unsigned shift = 0; shift < 35 && *p < end; shift += 7) {
+        unsigned part = *(*p)++;
+        value |= (uint32_t)(part & 127) << shift;
+        if (part < 128) {
+            if ((part & 64) && shift < 25) value |= UINT32_MAX << (shift + 7);
+            *out = value;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* `x +- c` followed by `i32.const 2^s; i32.mul` (or `i32.const s; i32.shl`) and `i32.const d;
+   i32.add`: in wrapping i32 arithmetic (x +- c)*2^s + d == (x << s) + (d +- c*2^s), so emit the
+   shift now and let the add carry the scaled constant. Returns the shift, or 0. */
+static unsigned native_scaled(NativeJit *jit, NativeReader *code, unsigned op, uint32_t c, unsigned *stacked) {
+    const uint8_t *p = code->pos, *end = code->end;
+    uint32_t k, d;
+    if (p >= end || *p++ != 0x41 || !native_peek_leb(&p, end, &k) || p >= end) return 0;
+    unsigned scale_op = *p++, shift;
+    if (scale_op == 0x74 && k >= 1 && k < 32) shift = k;
+    else if (scale_op == 0x6c && k >= 2 && !(k & (k - 1))) shift = (unsigned)__builtin_ctz(k);
+    else return 0;
+    const uint8_t *add_const = p;
+    if (stacked && p < end && *p == 0x6a) {
+        /* `i32.const d` was pushed first: rewrite it to d +- c*2^s in place */
+        uint32_t total = native_constant(jit, *stacked) + (op == 0x6a ? c : 0u - c) * (1u << shift);
+        if (!native_immediate(0x6a, total)) return 0;
+        *stacked = native_new_const(jit, total);
+        code->pos = add_const;
+        return shift;
+    }
+    if (p >= end || *p++ != 0x41 || !native_peek_leb(&p, end, &d) || p >= end || *p != 0x6a) return 0;
+    uint32_t total = d + (op == 0x6a ? c : 0u - c) * (1u << shift);
+    if (!native_immediate(0x6a, total) && !native_immediate(0x6b, 0u - total)) return 0;
+    code->pos = add_const;
+    jit->fold_at = p;
+    jit->fold_add = total - d;
+    return shift;
 }
 
 static void native_mov_imm(NativeJit *jit, unsigned dest, unsigned literal) {
@@ -700,14 +746,24 @@ static void native_return(NativeJit *jit, unsigned result, int saved) {
     native_emit(jit, 0xd65f03c0);
 }
 
-/* while (local cmp local|small const): rotate the guard to the loop bottom. */
+/* while (local cmp local|const 0..4095): rotate the guard to the loop bottom. The operand after
+   the local ends at native_cond_op(p); a constant is one or two LEB bytes. */
+static unsigned native_cond_op(const uint8_t *p) {
+    return p[2] == 0x41 && (p[3] & 0x80) ? 5 : 4;
+}
+
+static unsigned native_cond_imm(const uint8_t *p) {
+    return native_cond_op(p) == 5 ? (p[3] & 0x7fu) | (unsigned)p[4] << 7 : p[3];
+}
+
 static const uint8_t *native_rotatable(NativeReader code) {
     const uint8_t *p = code.pos;
-    if (code.end - p < 8 || p[0] != 0x20 || p[1] >= 0x80) return NULL;
-    if (!((p[2] == 0x20 && p[3] < 0x80) || (p[2] == 0x41 && p[3] < 0x40))) return NULL;
-    unsigned op = p[4];
+    if (code.end - p < 9 || p[0] != 0x20 || p[1] >= 0x80) return NULL;
+    if (!((p[2] == 0x20 && p[3] < 0x80) || (p[2] == 0x41 && p[3] < 0x40) ||
+          (p[2] == 0x41 && (p[3] & 0x80) && p[4] < 0x20))) return NULL;
+    unsigned at = native_cond_op(p), op = p[at];
     if (op != 0x46 && op != 0x47 && op != 0x48 && op != 0x4a && op != 0x4c && op != 0x4e) return NULL;
-    return memcmp(p + 5, "\x45\x0d\x01", 3) ? NULL : p;
+    return memcmp(p + at + 1, "\x45\x0d\x01", 3) ? NULL : p;
 }
 
 static int native_selectable(NativeReader code) {
@@ -928,9 +984,28 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
         unsigned literal = 0;
         if (op == 0x41) {
             literal = native_leb(&code, 1);
-            if (top > base && code.pos < code.end && native_immediate(*code.pos, literal)) {
+            if (top > base && code.pos == jit->fold_at) {
+                /* the add a native_scaled shift deferred its constant to */
+                code.pos++;
+                jit->fold_at = NULL;
+                literal += jit->fold_add;
+                op = 0x6a;
+                if (!native_immediate(op, literal)) {
+                    literal = 0u - literal;
+                    op = 0x6b;
+                }
+                immediate = 1;
+            } else if (top > base && code.pos < code.end && native_immediate(*code.pos, literal)) {
                 op = native_byte(&code);
                 immediate = 1;
+                if ((op == 0x6a || op == 0x6b) && !native_is_const(values[top - 1])) {
+                    unsigned shift = native_scaled(jit, &code, op, literal,
+                        top >= base + 2 && native_is_const(values[top - 2]) ? &values[top - 2] : NULL);
+                    if (shift) {
+                        op = 0x74;
+                        literal = shift;
+                    }
+                }
             }
         }
         /* A dirty word in a temporary register is stored before the stack can reach it. */
@@ -1257,12 +1332,13 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     code.pos < code.end && *code.pos == 0x0b) {
                     const uint8_t *p = target->cond;
                     int imm = p[2] == 0x41;
-                    unsigned left = native_read(jit, p[1], 4), right = imm ? p[3] : native_read(jit, p[3], 5);
+                    unsigned op_at = native_cond_op(p);
+                    unsigned left = native_read(jit, p[1], 4), right = imm ? native_cond_imm(p) : native_read(jit, p[3], 5);
                     int offset = (int)target->body - (int)native_pc(jit) - 1;
                     if (offset >= -(1 << 18)) {
-                        native_binary(jit, p[4], left, right, 31, imm);
+                        native_binary(jit, p[op_at], left, right, 31, imm);
                         native_unsaved(jit);
-                        native_emit(jit, 0x54000000 | (((unsigned)offset & 0x7ffff) << 5) | native_condition(p[4]));
+                        native_emit(jit, 0x54000000 | (((unsigned)offset & 0x7ffff) << 5) | native_condition(p[op_at]));
                         break;
                     }
                 }
@@ -1548,7 +1624,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     }
                     code.pos += 3;
                     top--;
-                    if (blocks[level - 1].kind == 3 && blocks[level - 1].cond && code.pos == blocks[level - 1].cond + 8) {
+                    if (blocks[level - 1].kind == 3 && blocks[level - 1].cond && code.pos == blocks[level - 1].cond + native_cond_op(blocks[level - 1].cond) + 4) {
                         blocks[level - 1].body = native_pc(jit);
                         if (pin_pass == 2 && level - 1 == pin_level) {
                             /* Only the preloaded words are valid on every path into the body. */
