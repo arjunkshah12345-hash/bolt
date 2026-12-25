@@ -592,6 +592,27 @@ try {
                 while (i < 3) { x = load32(x); s = s * 7 + x; let b = load8(p + 12); s = s + b; x = p + (i & 1) * 4; i = i + 1; }
                 let y = load32(p + 4); y = y + load32(p + 8); return s ^ y;
             }
+            export function reassocChain(p:i32, x:i32, y:i32):i32 {
+                store32(p, x ^ 1515870810); store32(p + 4, y * 7); store32(64, x - y);
+                const b = ((y << 7) | (y >>> 25)) ^ (x * 9);
+                const s = x * 3 + b + load32(p) + load32(p + 4) + (x >>> 3) + load32(64) + b * 5;
+                const e = (x & 255) ^ b ^ load32(p) ^ ((b << 3) | (b >>> 29)) ^ load32(p + 4) ^ y;
+                const o = (x | 7) | (b & y) | load32(p) | (b >>> 9);
+                const n = (x | ~1) & (b | 1) & load32(p + 4) & ((b >>> 1) | 3);
+                return s ^ (e * 3) ^ (o * 5) ^ (n * 7);
+            }
+            export function reassocLoop(p:i32, x:i32):i32 {
+                store32(64, x); store32(68, x * 3);
+                let s = x; let t = 1; let i = 0;
+                while (i < 12) {
+                    store32(p + i * 4, s ^ i);
+                    s = ((s << 5) | (s >>> 27)) + (t ^ load32(64)) + load32(p + i * 4) + i + load32(68);
+                    t = (t ^ s) + load32(p) + ((t << 9) | (t >>> 23));
+                    store32(68, load32(68) + t);
+                    i = i + 1;
+                }
+                return s ^ t ^ load32(68);
+            }
             export function notLocal(x:i32, y:i32):i32 { let n = ~x; const m = n & y; return m + n * 3 + (n | y); }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
@@ -672,6 +693,13 @@ try {
             memoryCompare('shiftLocal', x, y);
         }
         for (const m of [0, 100, 65520]) memoryCompare('shiftWord', m, 40);
+        // add/eor/and/orr chains reassociate so the deepest operand comes last, moving the loads
+        // computed in between; the results must not change.
+        for (const p of [0, 128, 65528]) for (const x of [0, -1, 0x12345678]) {
+            memoryCompare('reassocChain', p, x, 0x0badf00d);
+            memoryCompare('reassocLoop', Math.min(p, 65484), x);
+        }
+        memoryReject('reassocChain', 65532, 1, 2);
         // A variable-address load lands directly in the local that takes it.
         for (const p of [0, 64, 65520]) for (const n of [0, -9, 0x7fffffff]) memoryCompare('loadLocal', p, n);
         memoryReject('loadLocal', 65524, 1);
