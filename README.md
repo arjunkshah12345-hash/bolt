@@ -195,3 +195,7 @@ node bench.mjs
 The harness generates independent multiply/add/shift/XOR functions with distinct constants. Bolt and `bun build --no-bundle` read identical TS (927,799 bytes at 10,000 exports); rustc reads equivalent Rust (1,017,780 bytes) with optimizations and overflow checks off. It loads each final artifact and checks every export at five inputs outside the timer. It reports ranges as well as medians.
 
 This measures one synthetic workload, not runtime performance or a world ranking. Bun emits JavaScript, Rust checks a much richer language and links a cdylib, and Bolt supports only a narrow integer dialect. Startup dominates tiny inputs. See [the same-source Wasm comparison](COMPARISON.md) for AssemblyScript measurements using loops, calls and branches, both fresh and in memory.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
