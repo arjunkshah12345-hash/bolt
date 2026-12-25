@@ -134,7 +134,7 @@
 | Field | Content |
 | --- | --- |
 | **Pass criteria** | Compile and execute never mixed in one “fastest” headline; Node Wasm execute and native-host execute both checksummed; Bolt JIT vs rustc `-O` vs Bun runtime documented as different hosts |
-| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table, 2026-12-24, load average about 26): mixer 0.83×, branches 1.08×, helper calls 0.81×, recursive Fibonacci(25) 1.08× (Fibonacci(32) 1.07×). `native-bench.mjs --host` with 21 rounds at load about 14 agreed on mix, branches and calls. The JIT now applies LLVM's accumulator-recursion rewrite (`return X OP self(args)` becomes one call plus a loop), keeping the accumulator in a frame slot and charging 16 bytes of return stack per iteration so runaway recursion still traps. Within run noise of rustc on all four kernels, but the machine was not idle: re-run on a quiet one before claiming a win. |
+| **Status** | **PARTIAL** — rivals split compile/execute; `native-bench.mjs --host` exists. Register JIT vs rustc `-O -C target-cpu=native` (README table, 2026-12-24, load average about 26): mixer 0.83×, branches 1.08×, helper calls 0.81×, recursive Fibonacci(25) 1.08× (Fibonacci(32) 1.07×). `native-bench.mjs --host` with 21 rounds at load about 14 agreed on mix, branches and calls. The JIT now applies LLVM's accumulator-recursion rewrite (`return X OP self(args)` becomes one call plus a loop), keeping the accumulator in a frame slot and charging 16 bytes of return stack per iteration so runaway recursion still traps. Within run noise of rustc on all four kernels, but the machine was not idle: re-run on a quiet one before claiming a win. Real code (`node crypto-bench.mjs`, crypto corpus vs the same source translated to Rust, matching checksums, load average about 50): Bolt beats rustc on MD5 (0.81×), trails on SHA-256 (1.39×) and SHA-1 (1.31×), and is 2.6× and 3.4× behind on BLAKE2s and ChaCha20, whose state lives in linear memory that LLVM promotes to registers. Against Node/V8 Wasm, Bolt is faster on SHA-256, MD5 and BLAKE2s and within noise on SHA-1 and ChaCha20. |
 | **Commands** | `node rivals.mjs`; `node native-bench.mjs --host`; `node native-bench.mjs --rust`; `./bolt --bench-run example.ts fibonacci 25` |
 | **Evidence** | COMPARISON same-host native + rivals execute tables (**HISTORICAL**); README native measurements |
 | **Dependencies** | Bun; rustc; macOS ARM64 for Bolt JIT |
@@ -256,7 +256,7 @@
 
 | Gate | Why it blocks | Jump |
 | --- | --- | --- |
-| **G7** | Runtime within noise of `rustc -O` on four small kernels only; no quiet-machine or larger-program runtime evidence | [G7](#g7-runtime-metrics-separate-from-compile) |
+| **G7** | Even with `rustc -O` on small kernels, ahead on MD5, but 1.3–3.4× behind on the other crypto kernels (memory-resident state isn't promoted to registers) | [G7](#g7-runtime-metrics-separate-from-compile) |
 | **G13** | Narrow i32 dialect, not a general language | [G13](#g13-language-features) |
 | **G4 scale** | Real-code corpus is 26.8 KB, not a large codebase | [G4](#g4-real-corpora) |
 

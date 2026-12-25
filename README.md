@@ -71,7 +71,7 @@ Median edit latency fell 42%, but edit p95 increased 10%. The fresh wall differe
 
 The current harness checks each compiler against its own clean binary so code generation can differ. It also checks all exports against JS before and after editing. Comparing the pre-rotate and rotate builds twice gave edit medians of 6.764 vs 9.879 ms and 5.261 vs 5.275 ms. No consistent incremental speedup from rotate folding.
 
-`--memory` enables a growable exported Wasm `memory`, initially one 64 KiB page. `load8(address)` zero-extends a byte; `load32(address)` reads a little-endian i32. `store8(address, value);` and `store32(address, value);` write the low 8 or 32 bits. Unaligned addresses work; out-of-bounds accesses trap. These four names are reserved in this mode. This option is project-only, not supported by the native JIT. The checksum example reserves the first 16 KiB for its CRC lookup tables; `initTable()` returns the first free byte.
+`--memory` enables a growable exported Wasm `memory`, initially one 64 KiB page. `load8(address)` zero-extends a byte; `load32(address)` reads a little-endian i32. `store8(address, value);` and `store32(address, value);` write the low 8 or 32 bits. Unaligned addresses work; out-of-bounds accesses trap. These four names are reserved in this mode. This option is project-only; run the result natively with `./bolt --run out.wasm export args...`. The checksum example reserves the first 16 KiB for its CRC lookup tables; `initTable()` returns the first free byte.
 
 ### Parallel measurements
 
@@ -99,9 +99,9 @@ On 1 MiB of repeated compiler source preloaded in memory, `node project-bench.mj
 ./bolt --run example.ts fibonacci 20
 ```
 
-These print `6` and `6765` on macOS ARM64. This is an in-process JIT, not a standalone native executable or a sandbox. Run trusted source only. It accepts decimal i32 arguments and prints a signed result. It parses the full source and indexes all Wasm bodies, but generates machine code only for the selected export and functions reachable through non-inlined calls. It uses a 4 MiB execution stack, at most 4,096 slots per frame and at most 128 MiB of machine code. Wasm output remains available without JIT support.
+These print `6` and `6765` on macOS ARM64. `--run` and `--bench-run` also take a prebuilt `.wasm` from Bolt, such as a `--project --memory` build; the JIT gives it its declared memory (fixed size, zeroed) with bounds-checked accesses that trap like Wasm. This is an in-process JIT, not a standalone native executable or a sandbox. Run trusted source only. It accepts decimal i32 arguments and prints a signed result. It parses the full source and indexes all Wasm bodies, but generates machine code only for the selected export and functions reachable through non-inlined calls. It uses a 4 MiB execution stack, at most 4,096 slots per frame and at most 128 MiB of machine code. Wasm output remains available without JIT support.
 
-The JIT keeps the first eleven frame slots in registers, passes the first eleven arguments in them, saves the return address only once a call is reachable, and saves only slots read after a call. It uses immediate arithmetic and shifts, and tests simple `while` guards at the loop bottom so each iteration takes one branch. Straight-line leaf expressions up to 24 Wasm body bytes can inline without a new frame. A call whose result is returned immediately becomes a tail jump when the callee is not the current function, so self-recursion still exhausts the stack while mutual recursion reuses the frame. `node native-test.mjs` compares native results with Wasm, including nested calls, register spills, 129 arguments, recursive call graphs, traps and generated expression trees.
+The JIT keeps the first eighteen frame slots in registers, passes the first eighteen arguments in them, saves the return address only once a call is reachable, and saves only slots read after a call (a local assigned outside every block before any later read is not live). Constants stay symbolic until a register is needed, so constant arguments fold through inlined code into immediates, `ror` and fixed memory offsets without bounds checks. It tests simple `while` guards at the loop bottom so each iteration takes one branch. Functions of up to 192 Wasm body bytes with no locals or control flow (stores, then a result) inline without a new frame, two levels deep. A call whose result is returned immediately becomes a tail jump when the callee is not the current function, so self-recursion still exhausts the stack while mutual recursion reuses the frame. `node native-test.mjs` compares native results with Wasm, including nested calls, register spills, 129 arguments, recursive call graphs, traps and generated expression trees.
 
 ### Native execution measurements
 
@@ -119,6 +119,18 @@ Run `BASELINE=/path/to/older/bolt node native-bench.mjs --rust` with a baseline 
 On Fibonacci(32), alternating 21 process pairs, the register JIT takes 9.16 ms and Rust 8.54 ms. Like LLVM, Bolt turns `return X OP self(args)` (OP one of `+ * & | ^`) into one call plus a loop, so `f(n-1)+f(n-2)` makes one call per iteration.
 
 Bolt uses conditional selects for short nontrapping assignments and replaces eligible positive countdown sums with arithmetic. The million-term sum took 2.6015 ms on the stack JIT, versus 4.852 ns on the register JIT and 0.808 ns on Rust. At this scale call and argument handling dominate; these are not loop throughput measurements.
+
+Real code: `node crypto-bench.mjs` runs the crypto corpus through `corpus/crypto-bench.ts` (16 KiB input, 4 rounds) on the JIT, on Node/V8 Wasm, and as Rust generated from the same source by `bolt-to-rust.mjs` (wrapping arithmetic, Wasm shift and trap semantics, the same bounds-checked 64 KiB memory) under rustc 1.97.0 `-O -C target-cpu=native`. All three must return the same checksum. Median of 5 rotating rounds, microseconds, Apple M4 at load average about 50 (2026-12-24), so read the ratios rather than the absolute values:
+
+| Kernel | Bolt JIT | rustc -O | Node Wasm |
+| --- | ---: | ---: | ---: |
+| SHA-256 | 599 | 431 | 814 |
+| SHA-1 | 441 | 337 | 364 |
+| MD5 | 321 | 395 | 331 |
+| BLAKE2s | 740 | 287 | 898 |
+| ChaCha20 | 833 | 244 | 802 |
+
+BLAKE2s and ChaCha20 keep their state in linear memory; LLVM promotes those fixed addresses to registers, Bolt still loads and stores them.
 
 `BASELINE=.tools/pre-tail node native-bench.mjs` on the workloads above was flat within run noise (mixer 1.419 vs 1.395 ms; branches 1.438 vs 1.474 ms; helper calls 0.507 vs 0.502 ms; Fibonacci 0.618 vs 0.552 ms). Mutual even/odd at depth 2,000 took 17.750 µs before tail calls and 4.648 µs after (median of 12 process medians, alternating order), with generated code 260 → 212 bytes. Depth 400,000 exhausted the pre-tail stack JIT and completed after; depth 5,000,000 also completed. Division traps through a tail call and self-recursive `recurse` still report stack exhaustion. SHA-256 `2fbf6f5aa3e19af35af2953fbaf7327d1287715f48db71ba336dd694b223ed20`; baseline `a709ce0e8a351f4eeda54fe0a8a482db907ce7247e0f3b42edaa0c4ea8911530`.
 
