@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- ARM64 JIT miscompiled a local set from a cached memory word (`p = load32(20)`) and read right away (`store32(p + 1, u)`): the read dropped the `mov` that defined the local, leaving its register stale for later uses such as a following loop. Copy forwarding now applies only to operand-stack temporaries. Found by the extended `memory-fuzz.mjs`; present since 0.2.0.
+
 ## 0.2.0 — 2026-12-25
 
 ### Added
