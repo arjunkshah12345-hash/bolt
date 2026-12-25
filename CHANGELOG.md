@@ -10,6 +10,7 @@
 - ARM64 JIT: inside `while (i < C)` where `i` starts from a small constant and only grows by constant steps, `c + i * 4` loads and stores (and `c + (i ± k) * 4` stores) become one `add` and a `uxtw #2` scaled access instead of shift, add and access: `i` stays in [0, 2^20), so the sum cannot wrap. Loads of `(i - k)` words, which sit on store-forwarding chains, keep the old form because the scaled form measured slower there. SHA-256 runs about 2% faster. `memory-fuzz.mjs` now generates indexed accesses on loop counters, including negative starts and addresses near the end of memory.
 - ARM64 JIT: add, sub, and, orr and eor of an operand-stack temporary just produced by a constant `lsl`, `lsr` or `asr` take it as a shifted-register operand (`add w, w7, w, lsl #2`, `eor w, w, w, lsr #3`), one instruction instead of two. BLAKE2s message-word lookups and SHA-256 schedule sigmas use it; BLAKE2s runs about 1.5% faster, the rest within noise.
 - ARM64 JIT: a variable-address `load32` or `load8` that feeds `local.set` loads straight into the local's register instead of a temporary plus `mov`. BLAKE2s runs about 8% faster.
+- ARM64 JIT: the entry trampoline keeps the C return address on its stack frame instead of in x2, so x2 becomes another cache-only register. SHA-1 runs about 7% faster, BLAKE2s about 1.5%.
 
 ## 0.2.0 — 2026-12-25
 
