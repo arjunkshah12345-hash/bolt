@@ -586,6 +586,12 @@ try {
             }
             export function shiftLocal(x:i32, y:i32):i32 { const t = x << 4; return (y + t) ^ (t - y) ^ t; }
             export function shiftWord(m:i32, s:i32):i32 { store8(s, 3); store32(m + 12, 77); return load32(m + load8(s) * 4); }
+            export function loadLocal(p:i32, n:i32):i32 {
+                store32(p, p + 8); store32(p + 4, n); store32(p + 8, n * 3); store8(p + 12, 200);
+                let x = p; let s = 0; let i = 0;
+                while (i < 3) { x = load32(x); s = s * 7 + x; let b = load8(p + 12); s = s + b; x = p + (i & 1) * 4; i = i + 1; }
+                let y = load32(p + 4); y = y + load32(p + 8); return s ^ y;
+            }
             export function notLocal(x:i32, y:i32):i32 { let n = ~x; const m = n & y; return m + n * 3 + (n | y); }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
@@ -666,6 +672,9 @@ try {
             memoryCompare('shiftLocal', x, y);
         }
         for (const m of [0, 100, 65520]) memoryCompare('shiftWord', m, 40);
+        // A variable-address load lands directly in the local that takes it.
+        for (const p of [0, 64, 65520]) for (const n of [0, -9, 0x7fffffff]) memoryCompare('loadLocal', p, n);
+        memoryReject('loadLocal', 65524, 1);
         memoryReject('shiftWord', 65524, 40);
         // Variable rotates become rorv, which masks the count to 5 bits as Wasm shifts do.
         for (const x of [0, 1, -1, 0x12345678, -2147483648])

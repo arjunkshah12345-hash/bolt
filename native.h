@@ -377,8 +377,14 @@ static int native_retarget(NativeJit *jit, unsigned from, unsigned to) {
     if (jit->code.len < 4) return 0;
     uint32_t word;
     memcpy(&word, jit->code.data + jit->code.len - 4, 4);
-    if ((word & 31) != from || word >> 31) return 0;
-    if ((word & 0x1f000000) == 0x11000000 || (word & 0x1f800000) == 0x12000000 ||
+    if ((word & 31) != from) return 0;
+    /* ldr w / ldrb w from linear memory (base x19), register or unsigned offset: the address is
+       read before the write. Frame reloads (base x0) are left alone, since native_remember
+       tracks their destination. */
+    int load = ((word & 0xffe00c00) == 0xb8600800 || (word & 0xffe00c00) == 0x38600800 ||
+                (word & 0xffc00000) == 0xb9400000 || (word & 0xffc00000) == 0x39400000) && (word >> 5 & 31) == 19;
+    if (!load && word >> 31) return 0;
+    if (load || (word & 0x1f000000) == 0x11000000 || (word & 0x1f800000) == 0x12000000 ||
         (word & 0x1f800000) == 0x13000000 || (word & 0x1f000000) == 0x0a000000 ||
         (word & 0x1f200000) == 0x0b000000 || (word & 0x7fe00000) == 0x1ac00000 ||
         (word & 0x7f000000) == 0x1b000000 || (word & 0x7fe00000) == 0x1a800000 ||
