@@ -377,8 +377,14 @@ static int native_retarget(NativeJit *jit, unsigned from, unsigned to) {
     if (jit->code.len < 4) return 0;
     uint32_t word;
     memcpy(&word, jit->code.data + jit->code.len - 4, 4);
-    if ((word & 31) != from || word >> 31) return 0;
-    if ((word & 0x1f000000) == 0x11000000 || (word & 0x1f800000) == 0x12000000 ||
+    if ((word & 31) != from) return 0;
+    /* ldr w / ldrb w from linear memory (base x19), register or unsigned offset: the address is
+       read before the write. Frame reloads (base x0) are left alone, since native_remember
+       tracks their destination. */
+    int load = ((word & 0xffe00c00) == 0xb8600800 || (word & 0xffe00c00) == 0x38600800 ||
+                (word & 0xffc00000) == 0xb9400000 || (word & 0xffc00000) == 0x39400000) && (word >> 5 & 31) == 19;
+    if (!load && word >> 31) return 0;
+    if (load || (word & 0x1f000000) == 0x11000000 || (word & 0x1f800000) == 0x12000000 ||
         (word & 0x1f800000) == 0x13000000 || (word & 0x1f000000) == 0x0a000000 ||
         (word & 0x1f200000) == 0x0b000000 || (word & 0x7fe00000) == 0x1ac00000 ||
         (word & 0x7f000000) == 0x1b000000 || (word & 0x7fe00000) == 0x1a800000 ||
@@ -537,7 +543,7 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     if ((word & 0xffe0ffe0) != 0x2a0003e0 || (word & 31) != reg) return reg;
     unsigned from = word >> 16 & 31, slot = from < 18 ? from - 7 : from - 11;
     /* never x6: division and selects use it as scratch while reading their operands */
-    int dedicated = from == 29 || from == 3 || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
+    int dedicated = from == 29 || from == 3 || from == 2 || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
                     (from == 30 && jit->spare30);
     for (unsigned i = 0; i < jit->extras; i++) dedicated |= from == jit->extra[i];
     if (!dedicated && (from < 7 || (from >= 18 && from <= 21) || from > 28 || slot < top + 1 || slot < base)) return reg;
@@ -1187,7 +1193,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
         }
         /* A dirty word in a temporary register is stored before the stack can reach it. */
         for (unsigned dirty = jit->dirty; dirty; dirty &= dirty - 1) {
-            unsigned entry = __builtin_ctz(dirty), reg = jit->cache[entry].reg, mine = reg == 29 || reg == 3 || reg == 21 || reg == 20 || reg == 6 || reg == 30;
+            unsigned entry = __builtin_ctz(dirty), reg = jit->cache[entry].reg, mine = reg == 29 || reg == 3 || reg == 2 || reg == 21 || reg == 20 || reg == 6 || reg == 30;
             for (unsigned i = 0; i < jit->extras; i++) mine |= reg == jit->extra[i];
             if (!mine && (reg < 18 ? reg - 7 : reg - 11) <= top) native_flush_entry(jit, (int)entry);
         }
@@ -1241,7 +1247,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                             for (int entry = 0; entry < 16; entry++)
                                 if (jit->cache[entry].address < at + width && jit->cache[entry].address + 4 > at) live &= ~(1u << entry);
                         /* Keep the stored word in a spare register above the operand stack. */
-                        /* x29 and x3 (and w21 when free) belong to the cache alone; temporary
+                        /* x29, x3 and x2 (and w21 when free) belong to the cache alone; temporary
                            registers above the operand stack come next. A free register wins,
                            else the oldest entry holding a usable register is evicted. */
                         int victim = -1;
@@ -1249,6 +1255,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                         if (wide) {
                             candidates[count++] = 29;
                             candidates[count++] = 3;
+                            candidates[count++] = 2;
                             if (jit->spare21) candidates[count++] = 21;
                             if (jit->guard) candidates[count++] = 20;  /* no bounds compares read w20 */
                             candidates[count++] = 6;   /* scratch only for division and selects */
@@ -1984,7 +1991,7 @@ static unsigned native_trap(NativeJit *jit, unsigned reason) {
 }
 
 /* Guard-page memory: a fault inside JIT code on the reservation resumes at the bounds trap,
-   which only needs sp (the trampoline frame) and x2, both untouched by generated code. */
+   which only needs sp (the trampoline frame, holding the C return address), untouched by generated code. */
 enum { NATIVE_RESERVE_SHIFT = 32 };
 static uintptr_t native_code_lo, native_code_hi, native_heap_lo, native_heap_hi, native_bounds_at;
 
@@ -2095,19 +2102,20 @@ static void native_run(Buffer module, const char *entry, int argc, char **argv, 
     native_emit(&jit, 0xaa0203f3);
     native_emit(&jit, 0x51000c74);
     native_emit(&jit, 0x2a0303f5);
-    native_emit(&jit, 0xaa1e03e2);
+    native_emit(&jit, 0xf9002ffe);  /* the C return address sits on sp, leaving x2 to the cache */
     for (unsigned slot = 0; slot < table[selected].params && slot < REGISTER_SLOTS; slot++)
         native_load(&jit, NATIVE_REG(slot), slot);
     native_link(&jit, &table[selected].calls);
     native_emit(&jit, 0x2a0503e0);
     jit.exit = native_pc(&jit);
+    native_emit(&jit, 0xf9402ffe);
     native_emit(&jit, 0xf9402bfd);
     native_emit(&jit, 0xa94473fb);
     native_emit(&jit, 0xa9436bf9);
     native_emit(&jit, 0xa94263f7);
     native_emit(&jit, 0xa9415bf5);
     native_emit(&jit, 0xa8c653f3);
-    native_emit(&jit, 0xd65f0040);
+    native_emit(&jit, 0xd65f03c0);
     jit.unreachable = native_trap(&jit, 1);
     jit.zero = native_trap(&jit, 2);
     jit.overflow = native_trap(&jit, 3);
