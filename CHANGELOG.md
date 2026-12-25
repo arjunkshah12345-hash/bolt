@@ -6,6 +6,7 @@
 - ARM64 JIT: `while` loops guarded by a comparison against a constant up to 4095 (previously below 64) test at the loop bottom, so `while (i < 80)` takes one branch per iteration. `(x ± c) * 2^s + d` and `((x ± c) << s) + d` become a shift and one add, since wrapping i32 arithmetic makes the two equal; SHA-1 message-schedule addresses take two instructions instead of three. SHA-1 runs about 3% faster and SHA-256 about 6%.
 - ARM64 JIT: variable rotates `(x << r) | (x >>> (32 - r))` and `(x >>> r) | (x << (32 - r))` lower to `neg` + `ror` or a single `ror` instead of five instructions (Wasm and `rorv` both mask the count to 5 bits). MD5 runs about 10% faster.
 - ARM64 JIT: more registers for cached memory words. x6 (division and select scratch, never handed out as an operand) and x30 (once the return address is saved) join the cache, and a loop whose first lowering never wrote some operand-stack registers is lowered again with them lent to the cache. BLAKE2s pins 13 of its 16 state words instead of 8; BLAKE2s and ChaCha20 run about 6% faster. `memory-fuzz.mjs` now generates `/` and `%`.
+- ARM64 JIT: `~x & y`, `y | ~x` and `y ^ ~x` on an operand-stack temporary become one `bic`, `orn` or `eon` instead of `mvn` plus the operation (an inverted local is left alone). SHA-256, SHA-1 and MD5 run about 3% faster.
 
 ## 0.2.0 — 2026-12-25
 

@@ -533,6 +533,8 @@ try {
                 }
                 return load32(32) ^ load32(36) ^ load32(40) ^ load32(44) ^ load32(48) ^ load32(56) ^ load32(60) ^ load32(64) ^ load32(68);
             }
+            export function notFold(x:i32, y:i32):i32 { return ((~x & y) * 3) ^ ((y | ~x) * 5) ^ ((~y ^ x) * 7) ^ (~x & ~y) ^ (x & ~x); }
+            export function notLocal(x:i32, y:i32):i32 { let n = ~x; const m = n & y; return m + n * 3 + (n | y); }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
             export function rotLive(x:i32, r:i32):i32 { const y = x + r; return ((y << r) | (y >>> (32 - r))) + y * 3 + r; }
@@ -585,6 +587,11 @@ try {
         }
         assert.throws(() => memoryExports().cacheDiv(5, 0), WebAssembly.RuntimeError);
         invoke(['--run', memoryWasm, 'cacheDiv', '5', '0'], /division by zero/);
+        // and/orr/eor of a just-inverted temporary become bic/orn/eon; an inverted local stays.
+        for (const x of [0, -1, 0x12345678, -2147483648]) for (const y of [0, -1, 0x0f0f0f0f, 7]) {
+            memoryCompare('notFold', x, y);
+            memoryCompare('notLocal', x, y);
+        }
         // Variable rotates become rorv, which masks the count to 5 bits as Wasm shifts do.
         for (const x of [0, 1, -1, 0x12345678, -2147483648])
             for (const r of [0, 1, 7, 31, 32, 33, 64, -1, -31, 2147483647])

@@ -30,6 +30,7 @@ typedef struct {
     unsigned extra[32], extras;  /* registers lent to the cache around the current loop */
     unsigned spare21;  /* w21 is free when byte accesses compare against an immediate */
     unsigned spare30;  /* x30 is free once the return address is saved (calls are barriers) */
+    unsigned dying;    /* registers of operand-stack temporaries the current operation consumes */
     unsigned guard;    /* memory sits in a 4 GiB + 64 KiB reservation: out-of-bounds accesses fault */
     unsigned label_pc;
     unsigned written[32];  /* pc of the last instruction whose Rd field named each register */
@@ -545,8 +546,29 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     return from;
 }
 
+/* `mvn t, x` just emitted and consumed by and/orr/eor: fold into bic/orn/eon (Rn op ~Rm). The
+   temporary t dies with the operation; no label may fall between the two. */
+static int native_fold_not(NativeJit *jit, unsigned op, unsigned left, unsigned right, unsigned dest) {
+    unsigned pc = native_pc(jit);
+    if (!pc || jit->label_pc > pc - 1 || jit->target_pc > pc - 1) return 0;
+    uint32_t word;
+    memcpy(&word, jit->code.data + jit->code.len - 4, 4);
+    if ((word & 0xffe0ffe0) != 0x2a2003e0) return 0;
+    unsigned t = word & 31, x = word >> 16 & 31, other;
+    if (t >= 32 || !(jit->dying >> t & 1)) return 0;
+    if (left == t && right != t) other = right;
+    else if (right == t && left != t) other = left;
+    else return 0;
+    if (t == 31 || x == 31) return 0;
+    jit->code.len -= 4;
+    uint32_t base = op == 0x71 ? 0x0a200000 : op == 0x72 ? 0x2a200000 : 0x4a200000;
+    native_emit(jit, base | x << 16 | other << 5 | dest);
+    return 1;
+}
+
 static void native_binary(NativeJit *jit, unsigned op, unsigned left, unsigned right, unsigned dest, int immediate) {
     unsigned operands = (right << 16) | (left << 5) | dest;
+    if (!immediate && (op == 0x71 || op == 0x72 || op == 0x73) && native_fold_not(jit, op, left, right, dest)) return;
     if (immediate) {
         unsigned shift = right & 31;
         unsigned registers = (left << 5) | dest;
@@ -1649,6 +1671,9 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 }
                 unsigned right = immediate ? literal : native_read(jit, values[--top], 5);
                 unsigned left = native_read(jit, values[top - 1], 4);
+                unsigned dying = 0;
+                if (!immediate && values[top] == top && top >= base && top < REGISTER_SLOTS) dying |= 1u << NATIVE_REG(top);
+                if (values[top - 1] == top - 1 && top - 1 >= base && top - 1 < REGISTER_SLOTS) dying |= 1u << NATIVE_REG(top - 1);
                 if (!immediate) {
                     unsigned forwarded = native_forward(jit, right, top, base, 0), was = left;
                     left = native_forward(jit, left, top, base, 0);
@@ -1733,7 +1758,9 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     top--;
                 } else values[slot] = slot;
                 unsigned dest = slot < REGISTER_SLOTS ? NATIVE_REG(slot) : 5;
+                jit->dying = dying;
                 native_binary(jit, op, left, right, dest, immediate);
+                jit->dying = 0;
                 native_write(jit, slot, dest);
             }
         }
