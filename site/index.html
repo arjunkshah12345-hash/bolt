@@ -3,212 +3,208 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bolt: TypeScript syntax in, standalone WebAssembly out</title>
-<meta name="description" content="Bolt is a single-pass C11 compiler from a TypeScript-syntax integer language to standalone WebAssembly, with an in-process ARM64 JIT. 10,000 functions compile in under a millisecond.">
+<title>Bolt: TypeScript in, WebAssembly out</title>
+<meta name="description" content="Bolt compiles a typed i32 dialect of TypeScript to standalone WebAssembly in one pass, and runs it on Apple Silicon through its own ARM64 JIT. Try the real compiler in your browser.">
+<meta name="theme-color" content="#0F110F">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bolt: TypeScript in, WebAssembly out">
+<meta property="og:description" content="A one-pass compiler from typed i32 TypeScript to standalone Wasm, with an ARM64 JIT. Try the real compiler in your browser.">
+<meta property="og:image" content="https://arjunkshah12345-hash.github.io/bolt/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300&family=Stack+Sans+Text:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="compiler.js">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="hero" id="top">
-  <div class="tile band"><h1 class="name"><span aria-hidden="true">Bolt </span>Bolt<span aria-hidden="true"> Bolt</span></h1></div>
-  <nav class="links" aria-label="Sections">
-    <a class="tile link" href="#run">Run it here</a>
-    <a class="tile link" href="#board">Benchmarks</a>
-    <a class="tile link" href="#pipeline">How it works</a>
-    <a class="tile link" href="#tools">Tools</a>
+  <nav class="bar" aria-label="Main">
+    <a class="brand" href="#top" aria-label="Bolt, home"><svg viewBox="0 -742 2489 752" role="img" aria-label="Bolt"><path fill="#D4FF3A" transform="translate(0 -742) scale(15.4583)" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/><path fill="currentColor" transform="translate(685.2 0)" d="M72.7 0Q58.1 0 53 -5.6Q47.9 -11.2 47.9 -23.3V-720.8Q47.9 -742 65.5 -742H209.2Q225.9 -742 225.9 -722.4V-493.5Q225.9 -481.8 231.5 -480.9Q237 -479.9 244 -485.9Q262.8 -503.9 283.3 -515.6Q303.8 -527.2 327.4 -533.6Q351 -540 377.2 -540Q443.9 -540 490.1 -506.4Q536.3 -472.9 560.5 -412.2Q584.7 -351.5 584.7 -268.7Q584.7 -141.6 526 -65.8Q467.3 10 357.6 10Q323.9 10 294.5 -0.8Q265.2 -11.5 241.8 -30.5Q218.4 -49.5 200.4 -72.2Q196.4 -77.2 192.9 -76.2Q189.5 -75.3 187.8 -69.2L173.7 -21.6Q167.7 0 149.2 0ZM225.9 -183.9Q225.9 -156.8 237.1 -137.1Q248.3 -117.3 267.4 -106.7Q286.6 -96.1 310.5 -96.1Q340.1 -96.1 361.1 -112.6Q382.1 -129 393.3 -166.5Q404.6 -204 404.6 -265.3Q404.6 -355 381.5 -392.3Q358.3 -429.6 314.2 -429.6Q286.8 -429.6 264.9 -417Q242.9 -404.4 225.9 -383.1ZM877 10Q796.2 10 734.8 -24.9Q673.3 -59.9 638.6 -121.4Q603.8 -182.9 603.8 -262Q603.8 -345.7 639.9 -408.2Q676 -470.7 737.9 -505.4Q799.8 -540 878 -540Q960.5 -540 1021.8 -504.1Q1083.1 -468.3 1117.5 -405.8Q1151.9 -343.3 1151.9 -262.3Q1151.9 -183 1117.1 -121.5Q1082.3 -60 1020.5 -25Q958.6 10 877 10ZM878.1 -105.6Q910 -105.6 930.7 -123Q951.5 -140.5 961.7 -176.2Q971.9 -212 971.9 -265.7Q971.9 -321.2 961.6 -357Q951.4 -392.8 930.5 -410.3Q909.7 -427.8 878 -427.8Q847.2 -427.8 825.8 -410.3Q804.5 -392.8 794.1 -357Q783.8 -321.2 783.8 -265.7Q783.8 -211.2 794.1 -175.9Q804.5 -140.5 825.8 -123Q847.2 -105.6 878.1 -105.6ZM1369.7 -26.7Q1369.7 -11.9 1362.6 -5.9Q1355.4 0 1339.6 0H1214.8Q1190 0 1190 -22.9L1194.3 -720.8Q1194.3 -742 1212 -742H1353Q1369.7 -742 1369.7 -722.5ZM1681.9 -408.8Q1669.7 -408.8 1669.7 -396.6V-180.9Q1669.7 -150.9 1686.1 -137Q1702.6 -123 1738.6 -123H1786.6Q1794 -123 1798.6 -117.6Q1803.2 -112.2 1803.2 -104.8L1802.3 -33.4Q1802.3 -12 1776.5 -6.6Q1756.7 -3.9 1735 -2.4Q1713.3 -1 1691.7 -0.5Q1670.1 0 1649.3 0Q1579 0 1535.3 -33.5Q1491.7 -67.1 1491.7 -131.1V-392.3Q1491.7 -408.8 1477.8 -408.8H1423.6Q1402.1 -408.8 1402.1 -428.6V-512.8Q1402.1 -530 1421.9 -530H1485.7Q1496 -530 1496.9 -541.3L1511.9 -691.4Q1513.7 -710 1528.6 -710H1657.3Q1674.9 -710 1674.9 -689.5V-541.3Q1674.9 -530.9 1685.3 -530.9H1783.8Q1803.6 -530.9 1803.6 -513.7V-428.6Q1803.6 -408.8 1781.2 -408.8Z"/></svg></a>
+    <div class="nav-links">
+      <a href="#playground">Playground</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#how">How it works</a>
+      <a class="cut small" href="https://github.com/arjunkshah12345-hash/bolt">GitHub</a>
+    </div>
   </nav>
-  <div class="rail-left">
-    <figure class="tile photo portrait"><img src="assets/5c2a5953r-49913961083-silicon-wafer-20200519.jpg" width="1600" height="1067" alt="A silicon wafer of repeated dies catching rainbow light"></figure>
-    <ul class="tile facts">
-      <li>One C11 program, 160 KB built</li>
-      <li>No AST, assembler or linker</li>
-      <li>Modules import nothing</li>
-      <li>ARM64 JIT on Apple Silicon</li>
-      <li>Formatter and LSP built in</li>
-    </ul>
-  </div>
-  <div class="centre">
-    <figure class="tile photo big"><img class="drift" src="assets/ferranti-f100-l-microprocessor-die-photograph.jpg" width="1600" height="1593" alt="Die photograph of the Ferranti F100-L microprocessor, its wiring in grey and violet"></figure>
-    <p class="tile statement">TypeScript syntax in, standalone WebAssembly out, in one pass.</p>
-  </div>
-  <div class="rail-right">
-    <p class="tile shade s1">10,000 functions in 0.98 ms</p>
-    <p class="tile shade s2">14.2 MB project in 11 ms</p>
-    <p class="tile shade s3">30,000 checks per test run</p>
-    <p class="tile shade s4">Wasm, or native ARM64</p>
-    <a class="tile shade action" href="https://github.com/arjunkshah12345-hash/bolt">Get the source</a>
+  <svg class="giant" viewBox="0 0 33 48" aria-hidden="true"><path d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg>
+  <div class="hero-text">
+    <h1>TypeScript in, Wasm out.</h1>
+    <p class="lead">Bolt compiles a typed i32 dialect of TypeScript to standalone WebAssembly in one pass, and runs it natively on Apple Silicon through its own ARM64 JIT.</p>
+    <a class="cut" href="#playground">Compile in your browser</a>
   </div>
 </header>
 
 <main id="main">
 
-<section class="stats" aria-labelledby="stats-h">
-  <h2 id="stats-h" class="sec-h">Measured, not promised</h2>
-  <div class="mosaic">
-    <figure class="photo m-photo"><img src="assets/chip-layout-from-the-development-phase-of.jpg" width="1600" height="1191" alt="Hand-drawn chip layout of the Intel 4004 from 1971" loading="lazy"></figure>
-    <div class="m-fig f1"><p class="figure">0.98 ms</p><p class="cap">to compile 10,000 functions to Wasm in memory, Apple M4</p></div>
-    <div class="m-fig f2"><p class="figure">11 ms</p><p class="cap">for a 14.2 MB, 32-file project on eight threads, linked</p></div>
+<section class="play" id="playground" aria-labelledby="play-h">
+  <div class="play-head">
+    <h2 id="play-h">This is the real compiler</h2>
+    <p>Bolt's C source, built for WebAssembly in 54 KB, compiles what you type as you type it. The bytes on the right are exactly what the command line writes to disk.</p>
   </div>
-</section>
-
-<section class="run" id="run" aria-labelledby="run-h">
-  <div class="run-text tile">
-    <h2 id="run-h" class="sec-h">118 bytes, running here</h2>
-    <p>This is <code>example.ts</code> compiled by Bolt. The module imports nothing, so your browser runs Bolt's output exactly as written to disk.</p>
-    <form class="runner" id="runner">
-      <label for="fn">Function</label>
-      <select id="fn" name="fn">
-        <option value="gcd">gcd(left, right)</option>
-        <option value="fibonacci">fibonacci(index)</option>
-      </select>
-      <div class="args">
-        <label for="a1">First argument</label>
-        <input id="a1" name="a1" type="number" value="270" inputmode="numeric">
-        <label for="a2" id="a2l">Second argument</label>
-        <input id="a2" name="a2" type="number" value="192" inputmode="numeric">
+  <div class="ide" data-ui>
+    <div class="ide-src">
+      <div class="ide-top">
+        <label for="example">Example</label>
+        <select id="example"></select>
       </div>
-      <button class="btn" type="submit">Run the module</button>
-      <output id="result" for="fn a1 a2" aria-live="polite">gcd(270, 192) returns 6</output>
-    </form>
-  </div>
-  <div class="run-code tile" data-ui>
-<pre><code><span class="k">export function</span> gcd(left: i32, right: i32): i32 {
-    <span class="k">while</span> (right != 0) {
-        <span class="k">const</span> remainder = left % right;
+      <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Source code">export function gcd(left: i32, right: i32): i32 {
+    while (right != 0) {
+        const remainder = left % right;
         left = right;
         right = remainder;
     }
-    <span class="k">return</span> left;
+    return left;
 }
-
-<span class="k">export function</span> fibonacci(index: i32): i32 {
-    <span class="k">if</span> (index &lt; 2) { <span class="k">return</span> index; }
-    <span class="k">return</span> fibonacci(index - 1) + fibonacci(index - 2);
-}</code></pre>
+</textarea>
+    </div>
+    <div class="ide-out">
+      <p class="ide-status" id="status" aria-live="polite">The compiler loads with the page.</p>
+      <pre class="hex" id="hex" aria-label="Compiled module bytes"><code>00 61 73 6d 01 00 00 00</code></pre>
+      <ul class="legend" id="legend" aria-label="Sections of the module">
+        <li><i class="s-h"></i>Header</li><li><i class="s-1"></i>Types</li><li><i class="s-3"></i>Functions</li><li><i class="s-7"></i>Exports</li><li><i class="s-10"></i>Code</li>
+      </ul>
+      <form class="run" id="run">
+        <label for="fn">Call</label>
+        <select id="fn"></select>
+        <span id="args" class="args"></span>
+        <button class="cut small" type="submit">Run</button>
+        <output id="result" for="fn" aria-live="polite"></output>
+      </form>
+    </div>
   </div>
-  <div class="run-bytes tile" data-ui>
-<pre><code id="hex">00 61 73 6d 01 00 00 00 01 0c 02 60 02 7f 7f 01 7f 60 01 7f 01 7f 03 03 02 00 01 07 13 02 03 67 63 64 00 00 09 66 69 62 6f 6e 61 63 63 69 00 01 0a 44 02 25 01 01 7f 02 40 03 40 20 01 41 00 47 45 0d 01 20 00 20 01 6f 21 02 20 01 21 00 20 02 21 01 0c 00 0b 0b 20 00 0b 1c 00 20 00 41 02 48 04 40 20 00 0f 0b 20 00 41 01 6b 10 01 20 00 41 02 6b 10 01 6a 0b</code></pre>
+  <noscript><p class="nojs">The playground needs JavaScript. The same compiler is one <code>sh build.sh</code> away.</p></noscript>
+</section>
+
+<section class="scale" aria-labelledby="scale-h">
+  <h2 id="scale-h">How big is your program?</h2>
+  <div class="slider" data-ui>
+    <label for="count">Functions <output id="count-out" for="count">10,000</output></label>
+    <input id="count" type="range" min="0" max="100" value="50" step="1">
+  </div>
+  <div class="scale-foot">
+    <p class="figure"><span id="figure">0.98</span><span class="unit">ms</span></p>
+    <p class="working">Bolt compiled 10,000 one-parameter functions to Wasm in 0.98 ms in memory on an Apple M4, about 98 ns each. The figure scales that measured rate; process start and disk writes are extra.</p>
   </div>
 </section>
 
-<div class="marquee" aria-hidden="true"><div class="track"><span>Bolt compiles as it parses. </span><span>Bolt compiles as it parses. </span><span>Bolt compiles as it parses. </span><span>Bolt compiles as it parses. </span></div></div>
-
-<section class="board-wrap" id="board" aria-label="Runtime against rustc -O and V8">
-  <div class="board" data-ui role="list">
-    <button class="row" role="listitem" data-detail="State in linear memory at fixed addresses. Bolt trails rustc by 1.37×, and is 2.9× faster than V8.">
-      <span class="r-name">ChaCha20</span><span class="r-c">410 µs</span><span class="r-c">rustc 300 µs</span><span class="r-c">V8 1,191 µs</span><span class="status behind">Behind</span>
-    </button>
-    <button class="row" role="listitem" data-detail="Message schedule indexed by a loop counter; guard pages catch out-of-bounds accesses, so there is no compare per access. 1.33× rustc, 1.46× faster than V8.">
-      <span class="r-name">SHA-256</span><span class="r-c">666 µs</span><span class="r-c">rustc 499 µs</span><span class="r-c">V8 970 µs</span><span class="status behind">Behind</span>
-    </button>
-    <button class="row" role="listitem" data-detail="1.19× rustc. V8 is ahead here at 501 µs.">
-      <span class="r-name">SHA-1</span><span class="r-c">532 µs</span><span class="r-c">rustc 448 µs</span><span class="r-c">V8 501 µs</span><span class="status behind">Behind</span>
-    </button>
-    <button class="row open" role="listitem" aria-expanded="true" data-detail="The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.8× faster than V8.">
-      <span class="r-name">BLAKE2s</span><span class="r-c">423 µs</span><span class="r-c">rustc 279 µs</span><span class="r-c">V8 1,190 µs</span><span class="status behind">Behind</span>
-      <span class="r-detail">The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.8× faster than V8.</span>
-    </button>
-    <button class="row" role="listitem" data-detail="Bolt takes 0.82× the time of rustc -O on the same source.">
-      <span class="r-name">MD5</span><span class="r-c">445 µs</span><span class="r-c">rustc 545 µs</span><span class="r-c">V8 456 µs</span><span class="status ahead">Ahead</span>
-    </button>
-    <button class="row" role="listitem" data-detail="One million rounds of a rotate-and-add mixer, native Rust as the control.">
-      <span class="r-name">Mixer</span><span class="r-c">1.32 ms</span><span class="r-c">rustc 1.59 ms</span><span class="r-c">V8 not run</span><span class="status ahead">Ahead</span>
-    </button>
-    <button class="row" role="listitem" data-detail="200,000 iterations of small helper calls.">
-      <span class="r-name">Helper calls</span><span class="r-c">0.34 ms</span><span class="r-c">rustc 0.42 ms</span><span class="r-c">V8 not run</span><span class="status ahead">Ahead</span>
-    </button>
-    <button class="row" role="listitem" data-detail="500,000 iterations of data-dependent branches.">
-      <span class="r-name">Branches</span><span class="r-c">0.95 ms</span><span class="r-c">rustc 0.89 ms</span><span class="r-c">V8 not run</span><span class="status behind">Behind</span>
-    </button>
-    <button class="row" role="listitem" data-detail="Recursive Fibonacci(25). Like LLVM, Bolt turns return X + self(args) into one call plus a loop.">
-      <span class="r-name">Fibonacci(25)</span><span class="r-c">0.31 ms</span><span class="r-c">rustc 0.28 ms</span><span class="r-c">V8 not run</span><span class="status behind">Behind</span>
-    </button>
+<section class="bench" id="benchmarks" aria-labelledby="bench-h">
+  <div class="stage">
+    <svg class="stage-mark" viewBox="0 0 33 48" aria-hidden="true"><path d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg>
+    <figure class="card" data-ui aria-live="polite">
+      <figcaption id="card-title">SHA-1, 16 KB × 4</figcaption>
+      <div class="bars" id="bars">
+        <div class="b-row us"><span class="b-name">Bolt JIT</span><span class="b-track"><span class="b-fill" style="--w:81%"></span></span><span class="b-val">490 µs</span></div>
+        <div class="b-row"><span class="b-name">rustc -O</span><span class="b-track"><span class="b-fill" style="--w:100%"></span></span><span class="b-val">605 µs</span></div>
+        <div class="b-row"><span class="b-name">V8 Wasm</span><span class="b-track"><span class="b-fill" style="--w:89%"></span></span><span class="b-val">539 µs</span></div>
+      </div>
+      <p class="card-note" id="card-note">0.81× the time of rustc -O.</p>
+    </figure>
   </div>
-  <p class="board-note">Apple M4, median of rotating rounds under a busy machine, checksums matched across all three. Rust is the same source translated by <code>bolt-to-rust.mjs</code>, built with <code>rustc -O -C target-cpu=native</code>. Select a row for its note.</p>
+  <div class="kernels">
+    <h2 id="bench-h">Against rustc -O</h2>
+    <ul class="k-list" role="list">
+      <li><button type="button" data-k="sha256">SHA-256</button></li>
+      <li><button type="button" data-k="sha1" aria-pressed="true">SHA-1</button></li>
+      <li><button type="button" data-k="md5">MD5</button></li>
+      <li><button type="button" data-k="blake2s">BLAKE2s</button></li>
+      <li><button type="button" data-k="chacha20">ChaCha20</button></li>
+    </ul>
+  </div>
+  <p class="k-fact" id="k-fact">The same source, translated to Rust and built with <code>rustc -O -C target-cpu=native</code>. Median of 21 rotating rounds on an Apple M4, checksums matched on all three.</p>
 </section>
 
-<section class="pipeline" id="pipeline" aria-labelledby="pipe-h">
-  <h2 id="pipe-h" class="pipe-h">Where 11 ms goes</h2>
-  <div class="bar" data-ui>
-    <div class="seg g1" style="flex-grow:3.99"><p>4.0 ms</p></div>
-    <div class="seg g2" style="flex-grow:2.44"><p>2.4 ms</p></div>
-    <div class="seg g3" style="flex-grow:4.56"><p>4.6 ms</p></div>
+<figure class="band" aria-label="Die photograph of the Ferranti F100-L microprocessor">
+  <img class="band-img" src="assets/ferranti-f100-l-microprocessor-die-photograph.jpg" width="1600" height="1593" alt="Die photograph of the Ferranti F100-L microprocessor, its wiring in grey and violet" loading="lazy">
+</figure>
+
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="how-head">
+    <h2 id="how-h">One pass, no tree</h2>
+    <p>Bolt never builds a syntax tree. By the time it has read an expression, the WebAssembly for it is already written.</p>
   </div>
-  <div class="clauses">
-    <p style="flex-grow:3.99">First, eight threads read 32 files and emit Wasm while they parse.</p>
-    <p style="flex-grow:2.44">Then calls are patched across files and the index is built.</p>
-    <p style="flex-grow:4.56">Last, process start-up and writing the 14.2 MB build.</p>
+  <div class="how-body">
+    <svg class="diag wide" viewBox="0 0 1200 270" aria-hidden="true"><path d="M220.0 81.8h14l-7 14h-14z" fill="#5B5F57"/><path d="M201.4 246.9h14l-7 14h-14z" fill="#3A3E37"/><path d="M245.5 137.0h14l-7 14h-14z" fill="#5B5F57"/><path d="M312.8 229.7h14l-7 14h-14z" fill="#3A3E37"/><path d="M42.4 249.4h14l-7 14h-14z" fill="#5B5F57"/><path d="M88.3 56.4h14l-7 14h-14z" fill="#3A3E37"/><path d="M354.5 24.2h14l-7 14h-14z" fill="#5B5F57"/><path d="M147.6 17.3h14l-7 14h-14z" fill="#3A3E37"/><path d="M41.5 171.7h14l-7 14h-14z" fill="#5B5F57"/><path d="M331.2 204.3h14l-7 14h-14z" fill="#3A3E37"/><path d="M269.0 25.3h14l-7 14h-14z" fill="#5B5F57"/><path d="M227.2 129.0h14l-7 14h-14z" fill="#3A3E37"/><path d="M86.3 224.2h14l-7 14h-14z" fill="#5B5F57"/><path d="M40.4 202.7h14l-7 14h-14z" fill="#3A3E37"/><path d="M66.8 16.5h14l-7 14h-14z" fill="#5B5F57"/><path d="M260.6 187.3h14l-7 14h-14z" fill="#3A3E37"/><path d="M310.5 206.2h14l-7 14h-14z" fill="#5B5F57"/><path d="M301.2 188.2h14l-7 14h-14z" fill="#3A3E37"/><path d="M29.3 91.4h14l-7 14h-14z" fill="#5B5F57"/><path d="M68.1 168.1h14l-7 14h-14z" fill="#3A3E37"/><path d="M147.2 81.9h14l-7 14h-14z" fill="#5B5F57"/><path d="M285.7 85.1h14l-7 14h-14z" fill="#3A3E37"/><path d="M314.3 143.9h14l-7 14h-14z" fill="#5B5F57"/><path d="M85.2 120.9h14l-7 14h-14z" fill="#3A3E37"/><path d="M212.2 109.6h14l-7 14h-14z" fill="#5B5F57"/><path d="M118.4 211.7h14l-7 14h-14z" fill="#3A3E37"/><path d="M221.3 94.8h14l-7 14h-14z" fill="#5B5F57"/><path d="M260.9 150.8h14l-7 14h-14z" fill="#3A3E37"/><path d="M152.8 147.7h14l-7 14h-14z" fill="#5B5F57"/><path d="M97.7 30.7h14l-7 14h-14z" fill="#3A3E37"/><path d="M218.0 136.0h14l-7 14h-14z" fill="#5B5F57"/><path d="M171.6 80.8h14l-7 14h-14z" fill="#3A3E37"/><path d="M170.6 29.1h14l-7 14h-14z" fill="#5B5F57"/><path d="M279.2 58.6h14l-7 14h-14z" fill="#3A3E37"/><path d="M58.0 214.0h14l-7 14h-14z" fill="#5B5F57"/><path d="M222.3 158.2h14l-7 14h-14z" fill="#3A3E37"/><path d="M334.0 69.7h14l-7 14h-14z" fill="#5B5F57"/><path d="M180.3 104.4h14l-7 14h-14z" fill="#3A3E37"/><path d="M231.7 173.3h14l-7 14h-14z" fill="#5B5F57"/><path d="M95.8 56.1h14l-7 14h-14z" fill="#3A3E37"/><path d="M226.9 10.1h14l-7 14h-14z" fill="#5B5F57"/><path d="M113.3 196.5h14l-7 14h-14z" fill="#3A3E37"/><path d="M277.6 113.7h14l-7 14h-14z" fill="#5B5F57"/><path d="M141.8 132.2h14l-7 14h-14z" fill="#3A3E37"/><path d="M103.3 80.2h14l-7 14h-14z" fill="#5B5F57"/><path d="M303.8 77.9h14l-7 14h-14z" fill="#3A3E37"/><path d="M219.2 24.1h14l-7 14h-14z" fill="#5B5F57"/><path d="M314.7 174.9h14l-7 14h-14z" fill="#3A3E37"/><path d="M427.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M427.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M427.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M449.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M449.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M449.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M471.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M471.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M471.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M493.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M493.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M493.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M515.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M515.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M515.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M537.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M537.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M537.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M559.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M559.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M559.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M581.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M581.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M581.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M603.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M603.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M603.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M625.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M625.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M625.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M647.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M647.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M647.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M669.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M669.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M669.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M691.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M691.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M691.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M713.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M713.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M713.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M735.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M735.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M735.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M757.0 112.0h14l-7 14h-14z" fill="#6F7369"/><path d="M757.0 130.0h14l-7 14h-14z" fill="#8E9187"/><path d="M757.0 148.0h14l-7 14h-14z" fill="#6F7369"/><path d="M857.0 22.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 22.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 22.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 22.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 22.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 22.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 52.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 52.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 52.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 52.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 52.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 52.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 82.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 82.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 82.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 82.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 82.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 82.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 112.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 112.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 112.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 112.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 112.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 112.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 142.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 142.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 142.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 142.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 142.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 142.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 172.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 172.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 172.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 172.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 172.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 172.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 202.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 202.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 202.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 202.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 202.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 202.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M857.0 232.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M913.0 232.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M969.0 232.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1025.0 232.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1081.0 232.0h44l-7 14h-44z" fill="#D4FF3A"/><path d="M1137.0 232.0h44l-7 14h-44z" fill="#D4FF3A"/></svg>
+<svg class="diag tall" viewBox="0 0 300 400" aria-hidden="true"><path d="M176.2 35.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M161.4 104.7h10l-5 10h-10z" fill="#3A3E37"/><path d="M196.5 58.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M249.9 97.5h10l-5 10h-10z" fill="#3A3E37"/><path d="M35.1 105.7h10l-5 10h-10z" fill="#5B5F57"/><path d="M71.6 25.3h10l-5 10h-10z" fill="#3A3E37"/><path d="M283.0 11.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M118.7 9.0h10l-5 10h-10z" fill="#3A3E37"/><path d="M34.4 73.4h10l-5 10h-10z" fill="#5B5F57"/><path d="M264.5 87.0h10l-5 10h-10z" fill="#3A3E37"/><path d="M215.1 12.4h10l-5 10h-10z" fill="#5B5F57"/><path d="M181.9 55.6h10l-5 10h-10z" fill="#3A3E37"/><path d="M70.1 95.2h10l-5 10h-10z" fill="#5B5F57"/><path d="M33.6 86.3h10l-5 10h-10z" fill="#3A3E37"/><path d="M54.5 8.7h10l-5 10h-10z" fill="#5B5F57"/><path d="M208.5 79.9h10l-5 10h-10z" fill="#3A3E37"/><path d="M248.1 87.8h10l-5 10h-10z" fill="#5B5F57"/><path d="M240.7 80.3h10l-5 10h-10z" fill="#3A3E37"/><path d="M24.8 39.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M55.6 71.9h10l-5 10h-10z" fill="#3A3E37"/><path d="M118.4 35.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M228.4 37.3h10l-5 10h-10z" fill="#3A3E37"/><path d="M251.1 61.8h10l-5 10h-10z" fill="#5B5F57"/><path d="M69.2 52.2h10l-5 10h-10z" fill="#3A3E37"/><path d="M170.0 47.5h10l-5 10h-10z" fill="#5B5F57"/><path d="M95.6 90.0h10l-5 10h-10z" fill="#3A3E37"/><path d="M177.2 41.3h10l-5 10h-10z" fill="#5B5F57"/><path d="M208.7 64.7h10l-5 10h-10z" fill="#3A3E37"/><path d="M122.9 63.4h10l-5 10h-10z" fill="#5B5F57"/><path d="M79.1 14.6h10l-5 10h-10z" fill="#3A3E37"/><path d="M174.6 58.5h10l-5 10h-10z" fill="#5B5F57"/><path d="M137.8 35.5h10l-5 10h-10z" fill="#3A3E37"/><path d="M137.0 14.0h10l-5 10h-10z" fill="#5B5F57"/><path d="M223.2 26.2h10l-5 10h-10z" fill="#3A3E37"/><path d="M47.6 91.0h10l-5 10h-10z" fill="#5B5F57"/><path d="M178.0 67.8h10l-5 10h-10z" fill="#3A3E37"/><path d="M266.7 30.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M144.7 45.4h10l-5 10h-10z" fill="#3A3E37"/><path d="M185.5 74.0h10l-5 10h-10z" fill="#5B5F57"/><path d="M77.5 25.2h10l-5 10h-10z" fill="#3A3E37"/><path d="M181.7 6.0h10l-5 10h-10z" fill="#5B5F57"/><path d="M91.5 83.7h10l-5 10h-10z" fill="#3A3E37"/><path d="M221.9 49.2h10l-5 10h-10z" fill="#5B5F57"/><path d="M114.1 56.9h10l-5 10h-10z" fill="#3A3E37"/><path d="M83.6 35.2h10l-5 10h-10z" fill="#5B5F57"/><path d="M242.7 34.3h10l-5 10h-10z" fill="#3A3E37"/><path d="M175.6 11.9h10l-5 10h-10z" fill="#5B5F57"/><path d="M251.4 74.7h10l-5 10h-10z" fill="#3A3E37"/><path d="M121.0 130.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 130.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 130.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 138.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 138.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 138.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 147.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 147.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 147.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 155.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 155.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 155.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 164.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 164.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 164.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 172.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 172.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 172.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 181.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 181.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 181.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 189.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 189.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 189.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 198.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 198.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 198.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 206.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 206.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 206.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 215.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 215.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 215.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 223.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 223.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 223.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 232.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 232.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 232.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 240.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 240.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 240.5h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 249.0h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 249.0h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 249.0h10l-3 6h-10z" fill="#6F7369"/><path d="M121.0 257.5h10l-3 6h-10z" fill="#6F7369"/><path d="M143.0 257.5h10l-3 6h-10z" fill="#8E9187"/><path d="M165.0 257.5h10l-3 6h-10z" fill="#6F7369"/><path d="M16.5 284.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 284.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 284.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 284.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 284.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 284.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 298.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 298.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 298.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 298.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 298.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 298.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 312.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 312.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 312.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 312.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 312.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 312.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 326.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 326.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 326.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 326.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 326.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 326.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 340.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 340.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 340.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 340.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 340.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 340.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 354.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 354.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 354.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 354.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 354.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 354.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 368.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 368.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 368.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 368.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 368.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 368.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M16.5 382.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M62.5 382.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M108.5 382.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M154.5 382.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M200.5 382.0h34l-4.5 9h-34z" fill="#D4FF3A"/><path d="M246.5 382.0h34l-4.5 9h-34z" fill="#D4FF3A"/></svg>
+    <div class="phases">
+      <div><h3>Read</h3><p>Source streams in once. There is no separate lexer pass and nothing is kept but names.</p></div>
+      <div><h3>Emit</h3><p>Each operator's bytes are appended the moment its precedence resolves.</p></div>
+      <div><h3>Link</h3><p>Forward calls are patched at the end. 32 files link on eight threads in 11 ms.</p></div>
+    </div>
   </div>
 </section>
 
-<section class="tools" id="tools" aria-labelledby="tools-h">
-  <h2 id="tools-h" class="sec-h">One binary, six jobs</h2>
-  <div class="cells">
-    <div class="cell top">
-      <div class="c-text"><h3>Formatter</h3><p>Only whitespace between tokens changes. It re-lexes its output and refuses on any mismatch.</p></div>
-      <div class="frag" data-ui><pre><code>$ bolt --fmt --check src/*.ts
+<section class="tools" aria-labelledby="tools-h">
+  <div class="tools-head">
+    <h2 id="tools-h">One binary does the rest</h2>
+    <p>The compiler, formatter, language server and JIT are one C11 program of 160 KB with no dependencies.</p>
+  </div>
+  <ul class="tiles" role="list">
+    <li class="t t-arc">
+      <div class="spec" data-ui><pre><code>$ bolt --fmt --check src/*.ts
 src/hash.ts would change
 exit 1</code></pre></div>
-    </div>
-    <div class="cell bottom">
-      <div class="frag" data-ui><pre><code>hover  mix(state: i32, round: i32): i32
+      <h3>Formatter</h3><p>Only whitespace changes. It re-reads its own output and refuses on any mismatch.</p>
+    </li>
+    <li class="t t-wide t-photo">
+      <div class="spec"><img src="assets/5c2a5953r-49913961083-silicon-wafer-20200519.jpg" width="1600" height="1067" alt="A silicon wafer of repeated dies catching rainbow light" loading="lazy"></div>
+      <h3>Native runs</h3><p>On Apple Silicon, <code>bolt --run</code> lowers the module to ARM64 in-process, with register caching of memory words.</p>
+    </li>
+    <li class="t t-paper">
+      <div class="spec" data-ui><pre><code>hover  mix(state: i32, round: i32): i32
        defined in src/mix.ts:12</code></pre></div>
-      <div class="c-text"><h3>Language server</h3><p>Diagnostics come from the compiler itself, plus hover, symbols and go to definition.</p></div>
-    </div>
-    <div class="cell top">
-      <div class="c-text"><h3>Parallel projects</h3><p>Up to 64 threads parse files; a changed file relinks only what moved.</p></div>
-      <div class="frag" data-ui><pre><code>{"ok":true,"files":7,"jobs":7,
+      <h3>Language server</h3><p>Diagnostics come from the compiler itself, with hover, symbols and go to definition.</p>
+    </li>
+    <li class="t t-graphite">
+      <div class="spec" data-ui><pre><code>{"ok":true,"files":7,"jobs":7,
  "reused_files":0,"functions":29,
  "total_ns":33431000}</code></pre></div>
-    </div>
-    <div class="cell bottom">
-      <div class="frag" data-ui><pre><code>$ ./bolt --run example.ts gcd 270 192
-6</code></pre></div>
-      <div class="c-text"><h3>Native runs</h3><p>An in-process ARM64 JIT with register slots, inlining and a memory cache.</p></div>
-    </div>
-    <div class="cell top">
-      <div class="c-text"><h3>Linear memory</h3><p>Four built-ins, bounds-checked, trapping exactly like Wasm.</p></div>
-      <div class="frag" data-ui><pre><code>store32(out, load32(key) ^ word);
-store8(tail, load8(input + i));</code></pre></div>
-    </div>
-    <div class="cell bottom">
-      <div class="frag" data-ui><pre><code>$ node memory-fuzz.mjs 150 101
-PASS: 2400 memory checks, 0 mismatches</code></pre></div>
-      <div class="c-text"><h3>Checked against V8</h3><p>Differential oracles compare native results with the Wasm engine.</p></div>
-    </div>
-  </div>
+      <h3>Parallel projects</h3><p>Up to 64 threads parse files; an edit relinks only what moved.</p>
+    </li>
+    <li class="t t-arc">
+      <div class="spec" data-ui><pre><code>$ node memory-fuzz.mjs 150 101
+PASS: 2400 memory checks,
+      0 mismatches</code></pre></div>
+      <h3>Checked against V8</h3><p>Fuzzers and differential oracles compare native results with the Wasm engine.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="cta" aria-labelledby="cta-h">
-  <figure class="flank photo"><img src="assets/punched-card-program-deck-agr.jpg" width="1600" height="1218" alt="A deck of punched cards for one program, labelled in red marker" loading="lazy"></figure>
+  <figure class="flank"><img src="assets/punched-card-program-deck-agr.jpg" width="1600" height="1218" alt="A deck of punched cards for one program, labelled in red marker" loading="lazy"></figure>
   <div class="act">
     <h2 id="cta-h">Build it in one line</h2>
-    <p>A C11 compiler is all it needs; Node.js runs the tests.</p>
-    <pre class="cmd"><code>sh build.sh &amp;&amp; ./bolt example.ts example.wasm</code></pre>
-    <a class="btn light" href="https://github.com/arjunkshah12345-hash/bolt">Get the source on GitHub</a>
+    <p>Any C11 compiler will do. Node.js runs the tests.</p>
+    <pre class="cmd"><code>git clone https://github.com/arjunkshah12345-hash/bolt
+cd bolt &amp;&amp; sh build.sh
+./bolt example.ts example.wasm</code></pre>
+    <a class="cut" href="https://github.com/arjunkshah12345-hash/bolt">Get the source on GitHub</a>
   </div>
-  <figure class="flank photo"><img src="assets/used-punchcard-5151286161.jpg" width="1600" height="700" alt="A single used punched card with columns of holes" loading="lazy"></figure>
+  <figure class="flank"><img src="assets/used-punchcard-5151286161.jpg" width="1600" height="700" alt="A single used punched card with columns of holes" loading="lazy"></figure>
 </section>
 
 </main>
 
 <footer class="foot">
-  <div class="blocks" aria-label="Bolt">
-    <span class="blk b1">B</span><span class="blk b2">O</span><span class="blk b3">L</span><span class="blk b4">T</span>
+  <div class="foot-mark" aria-hidden="true"><svg viewBox="0 -742 2489 752" role="img" aria-label="Bolt"><path fill="#0F110F" transform="translate(0 -742) scale(15.4583)" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/><path fill="currentColor" transform="translate(685.2 0)" d="M72.7 0Q58.1 0 53 -5.6Q47.9 -11.2 47.9 -23.3V-720.8Q47.9 -742 65.5 -742H209.2Q225.9 -742 225.9 -722.4V-493.5Q225.9 -481.8 231.5 -480.9Q237 -479.9 244 -485.9Q262.8 -503.9 283.3 -515.6Q303.8 -527.2 327.4 -533.6Q351 -540 377.2 -540Q443.9 -540 490.1 -506.4Q536.3 -472.9 560.5 -412.2Q584.7 -351.5 584.7 -268.7Q584.7 -141.6 526 -65.8Q467.3 10 357.6 10Q323.9 10 294.5 -0.8Q265.2 -11.5 241.8 -30.5Q218.4 -49.5 200.4 -72.2Q196.4 -77.2 192.9 -76.2Q189.5 -75.3 187.8 -69.2L173.7 -21.6Q167.7 0 149.2 0ZM225.9 -183.9Q225.9 -156.8 237.1 -137.1Q248.3 -117.3 267.4 -106.7Q286.6 -96.1 310.5 -96.1Q340.1 -96.1 361.1 -112.6Q382.1 -129 393.3 -166.5Q404.6 -204 404.6 -265.3Q404.6 -355 381.5 -392.3Q358.3 -429.6 314.2 -429.6Q286.8 -429.6 264.9 -417Q242.9 -404.4 225.9 -383.1ZM877 10Q796.2 10 734.8 -24.9Q673.3 -59.9 638.6 -121.4Q603.8 -182.9 603.8 -262Q603.8 -345.7 639.9 -408.2Q676 -470.7 737.9 -505.4Q799.8 -540 878 -540Q960.5 -540 1021.8 -504.1Q1083.1 -468.3 1117.5 -405.8Q1151.9 -343.3 1151.9 -262.3Q1151.9 -183 1117.1 -121.5Q1082.3 -60 1020.5 -25Q958.6 10 877 10ZM878.1 -105.6Q910 -105.6 930.7 -123Q951.5 -140.5 961.7 -176.2Q971.9 -212 971.9 -265.7Q971.9 -321.2 961.6 -357Q951.4 -392.8 930.5 -410.3Q909.7 -427.8 878 -427.8Q847.2 -427.8 825.8 -410.3Q804.5 -392.8 794.1 -357Q783.8 -321.2 783.8 -265.7Q783.8 -211.2 794.1 -175.9Q804.5 -140.5 825.8 -123Q847.2 -105.6 878.1 -105.6ZM1369.7 -26.7Q1369.7 -11.9 1362.6 -5.9Q1355.4 0 1339.6 0H1214.8Q1190 0 1190 -22.9L1194.3 -720.8Q1194.3 -742 1212 -742H1353Q1369.7 -742 1369.7 -722.5ZM1681.9 -408.8Q1669.7 -408.8 1669.7 -396.6V-180.9Q1669.7 -150.9 1686.1 -137Q1702.6 -123 1738.6 -123H1786.6Q1794 -123 1798.6 -117.6Q1803.2 -112.2 1803.2 -104.8L1802.3 -33.4Q1802.3 -12 1776.5 -6.6Q1756.7 -3.9 1735 -2.4Q1713.3 -1 1691.7 -0.5Q1670.1 0 1649.3 0Q1579 0 1535.3 -33.5Q1491.7 -67.1 1491.7 -131.1V-392.3Q1491.7 -408.8 1477.8 -408.8H1423.6Q1402.1 -408.8 1402.1 -428.6V-512.8Q1402.1 -530 1421.9 -530H1485.7Q1496 -530 1496.9 -541.3L1511.9 -691.4Q1513.7 -710 1528.6 -710H1657.3Q1674.9 -710 1674.9 -689.5V-541.3Q1674.9 -530.9 1685.3 -530.9H1783.8Q1803.6 -530.9 1803.6 -513.7V-428.6Q1803.6 -408.8 1781.2 -408.8Z"/></svg></div>
+  <div class="foot-cols">
+    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt">Source</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/releases">Releases</a></li></ul>
+    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/COMPARISON.md">Comparisons</a></li></ul>
+    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/WORLD_CLASS.md">Open gaps</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/SECURITY.md">Security</a></li></ul>
+    <ul><li><a href="brand/">Brand</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/LICENSE">MIT licence</a></li></ul>
   </div>
-  <div class="foot-links">
-    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt">Source</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/CHANGELOG.md">Changelog</a></li></ul>
-    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/COMPARISON.md">Comparisons</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/WORLD_CLASS.md">Open gaps</a></li></ul>
-    <ul><li><a href="https://github.com/arjunkshah12345-hash/bolt/blob/main/SECURITY.md">Security</a></li><li><a href="https://github.com/arjunkshah12345-hash/bolt/releases">Releases</a></li></ul>
-  </div>
-  <p class="credits">Pictures: <a href="https://commons.wikimedia.org/w/index.php?curid=196076573">“Ferranti F100-L Microprocessor Die Photograph”</a> by Revaldinho, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=147243300">Intel 4004 chip layout</a> by Wolfgang Stief, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en/">CC0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=16041053">“Punched card program deck”</a> by ArnoldReinhold, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=49758093">“Used Punchcard”</a> by Pete Birkinshaw, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=152547842">“Silicon Wafer 20200519”</a> by Rob Bulmahn, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; all via Wikimedia Commons.</p>
-  <div class="foot-last"><p>Bolt, 2026.</p><a class="btn small" href="#top">Back to top</a></div>
+  <p class="credits">Pictures: <a href="https://commons.wikimedia.org/w/index.php?curid=196076573">“Ferranti F100-L Microprocessor Die Photograph”</a> by Revaldinho, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=152547842">“Silicon Wafer 20200519”</a> by Rob Bulmahn, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=16041053">“Punched card program deck”</a> by ArnoldReinhold, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=49758093">“Used Punchcard”</a> by Pete Birkinshaw, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; all via Wikimedia Commons.</p>
+  <div class="foot-last"><p>Bolt, 2026. MIT licensed.</p><a class="cut small" href="#top">Back to top</a></div>
 </footer>
 
-<script src="main.js"></script>
+<script type="module" src="main.js"></script>
 </body>
 </html>
