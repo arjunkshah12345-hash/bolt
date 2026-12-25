@@ -1,7 +1,7 @@
 {
   "kind": "bolt-verify-local-self-test",
   "createdAt": "2026-12-15T23:07:21.001Z",
-  "reportPath": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/verify-reports/verify-selftest-2026-12-15T23-07-21-001Z-8c00c47a.json",
+  "reportPath": "./verify-reports/verify-selftest-2026-12-15T23-07-21-001Z-8c00c47a.json",
   "checks": [
     {
       "name": "report_no_overwrite",

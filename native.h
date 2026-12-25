@@ -33,6 +33,7 @@ typedef struct {
     unsigned extra[32], extras;  /* registers lent to the cache around the current loop */
     unsigned spare21;  /* w21 is free when byte accesses compare against an immediate */
     unsigned spare30;  /* x30 is free once the return address is saved (calls are barriers) */
+    unsigned forward6; /* the operation being lowered never uses x6 as scratch (not signed div/rem) */
     unsigned dying;    /* registers of operand-stack temporaries the current operation consumes */
     unsigned nonneg;   /* locals 0..31 known to hold a value in [0, 2^20) here */
     unsigned scaled;   /* operand slots 0..31 holding an index that memory ops scale by 4 */
@@ -541,9 +542,12 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     uint32_t word, after = 0;
     memcpy(&word, jit->code.data + (pc - skip - 1) * 4, 4);
     if ((word & 0xffe0ffe0) != 0x2a0003e0 || (word & 31) != reg) return reg;
+    /* only a copy into an operand-stack temporary: a copy into a local defines the local */
+    unsigned own = reg < 18 ? reg - 7 : reg - 11;
+    if (reg < 7 || (reg >= 18 && reg <= 21) || reg > 28 || own < base) return reg;
     unsigned from = word >> 16 & 31, slot = from < 18 ? from - 7 : from - 11;
-    /* never x6: division and selects use it as scratch while reading their operands */
-    int dedicated = from == 29 || from == 3 || from == 2 || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
+    /* x6 only when the operation is not signed division or remainder, which use it as scratch */
+    int dedicated = from == 29 || from == 3 || from == 2 || (from == 6 && jit->forward6) || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
                     (from == 30 && jit->spare30);
     for (unsigned i = 0; i < jit->extras; i++) dedicated |= from == jit->extra[i];
     if (!dedicated && (from < 7 || (from >= 18 && from <= 21) || from > 28 || slot < top + 1 || slot < base)) return reg;
@@ -577,27 +581,154 @@ static int native_fold_not(NativeJit *jit, unsigned op, unsigned left, unsigned 
     return 1;
 }
 
-/* add/sub/and/orr/eor of a temporary the operation consumes, just made by lsl, lsr or asr by a
-   constant, take the shift as a shifted-register operand. */
+/* add/sub/and/orr/eor of a temporary the operation consumes, just made by `lsl` by 1-4, take
+   the shift as a shifted-register operand. Only small left shifts: lsr, asr, ror and larger
+   shifts as operands cost latency on Apple cores (SHA-256's sigma chains measured 4-6% slower). */
 static int native_fold_shift(NativeJit *jit, unsigned op, unsigned left, unsigned right, unsigned dest) {
     unsigned pc = native_pc(jit);
     if (!pc || jit->label_pc > pc - 1 || jit->target_pc > pc - 1) return 0;
     uint32_t word;
     memcpy(&word, jit->code.data + jit->code.len - 4, 4);
-    unsigned type, amount;
-    if ((word & 0xffe0fc00) == 0x53007c00) type = 1, amount = word >> 16 & 31;       /* lsr */
-    else if ((word & 0xffe0fc00) == 0x13007c00) type = 2, amount = word >> 16 & 31;  /* asr */
-    else if ((word & 0xffc00000) == 0x53000000 && (word >> 10 & 63) < 31 &&
-             (word >> 16 & 63) == ((32 - (31 - (word >> 10 & 63))) & 31)) type = 0, amount = 31 - (word >> 10 & 63);  /* lsl */
-    else return 0;
+    /* lsl #k is ubfm w, w, #(32 - k) & 31, #31 - k */
+    unsigned imms = word >> 10 & 63, amount = 31 - imms;
+    if ((word & 0xffc00000) != 0x53000000 || imms < 27 || imms > 30 || (word >> 16 & 63) != 32 - amount) return 0;
     unsigned t = word & 31, x = word >> 5 & 31, other;
-    if (!amount || t == 31 || x == 31 || !(jit->dying >> t & 1)) return 0;
+    if (t == 31 || x == 31 || !(jit->dying >> t & 1)) return 0;
     if (right == t && left != t) other = left;
     else if (left == t && right != t && op != 0x6b) other = right;
     else return 0;
     uint32_t base = op == 0x6a ? 0x0b000000 : op == 0x6b ? 0x4b000000 : op == 0x71 ? 0x0a000000 : op == 0x72 ? 0x2a000000 : 0x4a000000;
     jit->code.len -= 4;
-    native_emit(jit, base | type << 22 | x << 16 | amount << 10 | other << 5 | dest);
+    native_emit(jit, base | x << 16 | amount << 10 | other << 5 | dest);
+    return 1;
+}
+
+/* Decode an instruction the JIT emits: 2 if it writes *d from src[0..*srcs) with latency *lat,
+   1 if it writes no register (stores, branches, compares), 0 if unknown. *plain: an ALU op or a
+   register-offset memory load, which no bookkeeping besides `written` refers to. */
+static int native_decode(uint32_t w, unsigned *d, unsigned *src, unsigned *srcs, unsigned *lat, int *plain) {
+    unsigned n = w >> 5 & 31, m = w >> 16 & 31;
+    *d = w & 31, *srcs = 0, *lat = 1, *plain = 1;
+    if ((w & 0x1f000000) == 0x0b000000 || (w & 0x1f000000) == 0x0a000000) {     /* add/sub/logical, shifted */
+        src[(*srcs)++] = n, src[(*srcs)++] = m;
+        if (w >> 10 & 63) *lat = 2;
+        return (w & 0x20000000) && *d == 31 ? 1 : 2;                            /* cmp, cmn, tst */
+    }
+    if ((w & 0x1f000000) == 0x11000000) {
+        src[(*srcs)++] = n;
+        return (w & 0x20000000) && *d == 31 ? 1 : 2;
+    }
+    if ((w & 0x1f800000) == 0x12000000 || (w & 0x1f800000) == 0x13000000) {    /* logical imm, bitfield */
+        src[(*srcs)++] = n;
+        return (w & 0x60000000) == 0x60000000 && *d == 31 && (w & 0x1f800000) == 0x12000000 ? 1 : 2;
+    }
+    if ((w & 0x1f800000) == 0x12800000) {                                       /* movz, movn, movk */
+        *lat = 0;
+        if ((w >> 29 & 3) == 3) src[(*srcs)++] = *d;
+        return 2;
+    }
+    if ((w & 0x1f800000) == 0x13800000 || (w & 0x7fe00000) == 0x1a800000) {    /* extr, csel */
+        src[(*srcs)++] = n, src[(*srcs)++] = m;
+        return 2;
+    }
+    if ((w & 0x7fe00000) == 0x1ac00000) {                                       /* shifts by register, div */
+        src[(*srcs)++] = n, src[(*srcs)++] = m;
+        if ((w >> 10 & 63) < 4) *lat = 10;
+        return 2;
+    }
+    if ((w & 0x7f000000) == 0x1b000000) {                                       /* madd, msub */
+        src[(*srcs)++] = n, src[(*srcs)++] = m, src[(*srcs)++] = w >> 10 & 31;
+        *lat = 3;
+        return 2;
+    }
+    if ((w & 0xffe00c00) == 0xb8600800 || (w & 0xffe00c00) == 0x38600800) {    /* ldr, ldrb register offset */
+        src[(*srcs)++] = n, src[(*srcs)++] = m;
+        return 2;
+    }
+    *plain = 0;
+    if ((w & 0xffc00000) == 0xb9400000 || (w & 0xffc00000) == 0x39400000) {    /* ldr, ldrb unsigned offset */
+        src[(*srcs)++] = n;
+        return 2;
+    }
+    if ((w & 0xffe00c00) == 0xb8200800 || (w & 0xffe00c00) == 0x38200800 ||
+        (w & 0xffc00000) == 0xb9000000 || (w & 0xffc00000) == 0x39000000 ||
+        (w & 0xff000010) == 0x54000000 || (w & 0x7e000000) == 0x34000000 || (w & 0xfc000000) == 0x14000000)
+        return 1;                                                               /* stores, branches */
+    return 0;
+}
+
+/* Estimated cycles from the start of the current straight-line run until `reg` holds its value
+   as of instruction `pc` (exclusive). Loads count as early, since their addresses rarely sit
+   on a loop-carried chain; an instruction it cannot decode counts as late. */
+static unsigned native_depth(NativeJit *jit, unsigned reg, unsigned pc, int budget) {
+    unsigned floor = jit->label_pc > jit->target_pc ? jit->label_pc : jit->target_pc;
+    if (reg == 31) return 0;
+    if (budget <= 0) return 4;
+    for (unsigned at = pc; at > floor && pc - at < 48; ) {
+        at--;
+        uint32_t w;
+        memcpy(&w, jit->code.data + at * 4, 4);
+        unsigned d, src[3], srcs, lat;
+        int plain, kind = native_decode(w, &d, src, &srcs, &lat, &plain);
+        if (!kind) return 4;
+        if (kind == 1 || d != reg) continue;
+        int load = (w & 0x3f000000) == 0x38000000 || (w & 0x3f000000) == 0x39000000;
+        if (load) return 1;
+        unsigned deepest = 0;
+        for (unsigned i = 0; i < srcs; i++) {
+            unsigned k = native_depth(jit, src[i], at, budget - 1);
+            if (k > deepest) deepest = k;
+        }
+        return deepest + lat;
+    }
+    return 0;
+}
+
+/* op(op(x, y), z) for associative, commutative add/eor/and/orr, with the inner result t a
+   temporary consumed here: combine z with the earlier of x and y first, so the value that
+   arrives last waits for one operation instead of two. Plain instructions emitted between the
+   inner op and here (computing z) slide up one slot when they leave t, x and y alone. */
+static int native_reassociate(NativeJit *jit, unsigned op, unsigned left, unsigned right, unsigned dest) {
+    unsigned pc = native_pc(jit), t;
+    if (left == right) return 0;
+    uint32_t word, base = op == 0x6a ? 0x0b000000 : op == 0x71 ? 0x0a000000 : op == 0x72 ? 0x2a000000 : 0x4a000000;
+    if (left < 32 && (jit->dying >> left & 1)) t = left;
+    else if (right < 32 && (jit->dying >> right & 1)) t = right;
+    else return 0;
+    unsigned z = t == left ? right : left, inner = jit->written[t];
+    if (inner >= pc || pc - inner > 8 || inner < jit->label_pc || inner < jit->target_pc || z == t || z == 31) return 0;
+    memcpy(&word, jit->code.data + inner * 4, 4);
+    if ((word & 0xffe0fc00) != base || (word & 31) != t) return 0;
+    unsigned x = word >> 5 & 31, y = word >> 16 & 31;
+    if (x == 31 || y == 31 || (x == t && y == t)) return 0;  /* without the inner op, t holds x or y again */
+    for (unsigned at = inner + 1; at < pc; at++) {
+        uint32_t w;
+        memcpy(&w, jit->code.data + at * 4, 4);
+        unsigned d, src[3], srcs, lat;
+        int plain, kind = native_decode(w, &d, src, &srcs, &lat, &plain);
+        if (kind != 2 || !plain || d == t || d == x || d == y || d == 31) return 0;
+        for (unsigned i = 0; i < srcs; i++) if (src[i] == t) return 0;
+    }
+    unsigned dx = native_depth(jit, x, inner, 6), dy = native_depth(jit, y, inner, 6), dz = native_depth(jit, z, pc, 6);
+    unsigned late = dx > dy ? x : y, early = dx > dy ? y : x, dl = dx > dy ? dx : dy;
+    /* the first result goes to t unless t is the late operand; then to z if it is consumed too */
+    unsigned first = late != t ? t : z < 32 && (jit->dying >> z & 1) ? z : 31;
+    if (dz >= dl || z == late || first == 31) return 0;
+    /* slide the instructions after `inner` up; fix the pcs `written` recorded for them */
+    memmove(jit->code.data + inner * 4, jit->code.data + (inner + 1) * 4, (pc - inner - 1) * 4);
+    jit->code.len -= 4;
+    for (unsigned r = 0; r < 32; r++)
+        if (jit->written[r] > inner && jit->written[r] < pc) jit->written[r]--;
+    for (int e = 0; e < 16; e++) {
+        if (jit->cache[e].pc > inner && jit->cache[e].pc < pc) jit->cache[e].pc--;
+        if (jit->cache[e].use > inner && jit->cache[e].use < pc) jit->cache[e].use--;
+    }
+    for (int f = 0; f < 4; f++) {
+        if (jit->frame[f].pc > inner && jit->frame[f].pc < pc) jit->frame[f].pc--;
+        if (jit->frame[f].write > inner && jit->frame[f].write < pc) jit->frame[f].write--;
+    }
+    native_emit(jit, base | z << 16 | early << 5 | first);
+    native_emit(jit, base | late << 16 | first << 5 | dest);
     return 1;
 }
 
@@ -605,6 +736,7 @@ static void native_binary(NativeJit *jit, unsigned op, unsigned left, unsigned r
     unsigned operands = (right << 16) | (left << 5) | dest;
     if (!immediate && (op == 0x71 || op == 0x72 || op == 0x73) && native_fold_not(jit, op, left, right, dest)) return;
     if (!immediate && (op == 0x6a || op == 0x6b || (op >= 0x71 && op <= 0x73)) && native_fold_shift(jit, op, left, right, dest)) return;
+    if (!immediate && (op == 0x6a || (op >= 0x71 && op <= 0x73)) && native_reassociate(jit, op, left, right, dest)) return;
     if (immediate) {
         unsigned shift = right & 31;
         unsigned registers = (left << 5) | dest;
@@ -1791,7 +1923,16 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     native_written(jit, blocks, level, slot, k < (1u << 20) && !select_arm);
                     if (!select_arm && slot < REGISTER_SLOTS && native_is_const(values[top - 1])) {
                         top--;
-                        native_const(jit, NATIVE_REG(slot), native_constant(jit, values[top]));
+                        /* the same one-instruction constant written last in this straight-line run is
+                           still there (`r = f()` with an inlined f returning 0, in a loop) */
+                        unsigned reg = NATIVE_REG(slot), prev = jit->written[reg], len = jit->code.len;
+                        native_const(jit, reg, native_constant(jit, values[top]));
+                        uint32_t was, now;
+                        if (jit->code.len == len + 4 && prev < len / 4 && prev >= jit->label_pc && prev >= jit->target_pc) {
+                            memcpy(&was, jit->code.data + prev * 4, 4);
+                            memcpy(&now, jit->code.data + len, 4);
+                            if (was == now) jit->code.len = len, jit->written[reg] = prev;
+                        }
                         break;
                     }
                     unsigned value = native_read(jit, values[--top], 5);
@@ -1887,12 +2028,14 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 unsigned dying = 0;
                 if (!immediate && values[top] == top && top >= base && top < REGISTER_SLOTS) dying |= 1u << NATIVE_REG(top);
                 if (values[top - 1] == top - 1 && top - 1 >= base && top - 1 < REGISTER_SLOTS) dying |= 1u << NATIVE_REG(top - 1);
+                jit->forward6 = op != 0x6d && op != 0x6f;
                 if (!immediate) {
                     unsigned forwarded = native_forward(jit, right, top, base, 0), was = left;
                     left = native_forward(jit, left, top, base, 0);
                     if (left == was) left = native_forward(jit, left, top, base, 1);
                     right = forwarded;
                 } else left = native_forward(jit, left, top, base, 0);
+                jit->forward6 = 0;
                 if (op == 0x72 && !immediate && values[top] == top && values[top - 1] == top - 1 &&
                     (native_rotate(jit, left, right) || native_rotate_variable(jit, left, right))) {
                     unsigned slot = top - 1;
