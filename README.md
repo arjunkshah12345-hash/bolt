@@ -120,15 +120,15 @@ On Fibonacci(32), alternating 21 process pairs, the register JIT takes 9.16 ms a
 
 Bolt uses conditional selects for short nontrapping assignments and replaces eligible positive countdown sums with arithmetic. The million-term sum took 2.6015 ms on the stack JIT, versus 4.852 ns on the register JIT and 0.808 ns on Rust. At this scale call and argument handling dominate; these are not loop throughput measurements.
 
-Real code: `node crypto-bench.mjs` runs the crypto corpus through `corpus/crypto-bench.ts` (16 KiB input, 4 rounds) on the JIT, on Node/V8 Wasm, and as Rust generated from the same source by `bolt-to-rust.mjs` (wrapping arithmetic, Wasm shift and trap semantics, the same bounds-checked 64 KiB memory) under rustc 1.97.0 `-O -C target-cpu=native`. All three must return the same checksum. Median of 5 rotating rounds, microseconds, Apple M4 at load average about 20 (2026-12-24), so read the ratios rather than the absolute values:
+Real code: `node crypto-bench.mjs` runs the crypto corpus through `corpus/crypto-bench.ts` (16 KiB input, 4 rounds) on the JIT, on Node/V8 Wasm, and as Rust generated from the same source by `bolt-to-rust.mjs` (wrapping arithmetic, Wasm shift and trap semantics, the same bounds-checked 64 KiB memory) under rustc 1.101.0 `-O -C target-cpu=native`. All three must return the same checksum. Median of 15 rotating rounds, microseconds, Apple M4 at load average about 12 (2026-12-25):
 
 | Kernel | Bolt JIT | rustc -O | Node Wasm |
 | --- | ---: | ---: | ---: |
-| SHA-256 | 760 | 594 | 978 |
-| SHA-1 | 598 | 546 | 503 |
-| MD5 | 439 | 536 | 364 |
-| BLAKE2s | 432 | 330 | 1249 |
-| ChaCha20 | 451 | 300 | 1358 |
+| SHA-256 | 666 | 499 | 970 |
+| SHA-1 | 532 | 448 | 501 |
+| MD5 | 445 | 545 | 456 |
+| BLAKE2s | 423 | 279 | 1190 |
+| ChaCha20 | 410 | 300 | 1191 |
 
 BLAKE2s and ChaCha20 keep their state in linear memory at fixed addresses. The JIT caches those words in registers: x29, x3 and w21 belong to the cache, temporaries above the operand stack are borrowed, and inside a loop the locals it never touches are spilled so their registers join the cache. A loop is lowered twice when its back edge still holds cached words: the second pass loads them before the loop and reloads only those that died before each back edge. Stores are write-back, saved at labels, calls, returns, evictions, overlapping or aliasing accesses and before the operand stack reaches a register; the JIT refuses to emit a branch or overwrite a register while a word is unsaved. Against the build before register caching, BLAKE2s takes 0.33× and ChaCha20 0.34× the time. `node memory-fuzz.mjs` compares random memory programs against Wasm.
 
