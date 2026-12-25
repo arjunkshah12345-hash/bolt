@@ -25,11 +25,13 @@ import {
     closeSync,
     chmodSync,
 } from 'node:fs';
-import {tmpdir} from 'node:os';
+import {homedir, tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
+// Reports are committed, so record paths relative to the repo or home directory.
+const portableJson = value => `${JSON.stringify(value, null, 2)}\n`.split(ROOT).join('.').split(homedir()).join('~');
 const DEFAULT_TIMEOUT_MS = 120_000;
 const REQUIRED_SOURCES = [
     'bolt.c',
@@ -668,7 +670,7 @@ function createImmutableSnapshot({boltPath, snapshotDir, snapshotName, sourceHas
         immutable: true,
         note: 'Do not overwrite. Create a new --snapshot-name for later baselines.',
     };
-    exclusiveWriteFile(destManifest, `${JSON.stringify(manifest, null, 2)}\n`);
+    exclusiveWriteFile(destManifest, portableJson(manifest));
     try {
         chmodSync(destBolt, 0o555);
         chmodSync(destManifest, 0o444);
@@ -881,7 +883,7 @@ async function runVerification(opts) {
             'Heavy pair-bench / rivals / frontend benches are intentionally omitted.',
         ],
     };
-    exclusiveWriteFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    exclusiveWriteFile(reportPath, portableJson(report));
     return {report, reportPath, ok: summary.failureStatus === 'pass'};
 }
 
@@ -1030,7 +1032,7 @@ async function selfTest() {
         summary,
         notes: ['Self-test used temporary inputs only; no existing snapshots/tools were modified.'],
     };
-    exclusiveWriteFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    exclusiveWriteFile(reportPath, portableJson(report));
     return {report, reportPath, ok: summary.failureStatus === 'pass'};
 }
 

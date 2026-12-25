@@ -1,13 +1,13 @@
 {
   "kind": "bolt-verify-local",
   "createdAt": "2026-12-15T23:11:16.848Z",
-  "reportPath": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/verify-reports/verify-2026-12-15T23-11-16-847Z-75cef226.json",
+  "reportPath": "./verify-reports/verify-2026-12-15T23-11-16-847Z-75cef226.json",
   "worldClassGates": [
     "G15",
     "G16"
   ],
   "suite": "full",
-  "bolt": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.toolchain-private/bolt-rebuild/bolt-candidate",
+  "bolt": "./.toolchain-private/bolt-rebuild/bolt-candidate",
   "compilerSha256": "9da859357daa12c11ef163e8dd42a0ac5893bd8c9683a82aa0a4bbcd6b8e9192",
   "sourceHashes": {
     "bolt.c": "d672dc1d330c2f2697b46c0fb151e93c9ccd1e023192f66e3808b1ceb62b4d2f",
@@ -27,7 +27,7 @@
     "arch": "arm64",
     "osType": "darwin",
     "zig": {
-      "path": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.toolchain-private/ziglang-0.17.1/extract/ziglang/zig",
+      "path": "./.toolchain-private/ziglang-0.17.1/extract/ziglang/zig",
       "size": 199178272,
       "version": "0.17.1",
       "sha256": "bb6397b497438ce9e9d0d668fbfb42e777082f2b0af87ab06dec5ec928e19df5"
@@ -42,7 +42,7 @@
     {
       "name": "compiler_binary",
       "status": "pass",
-      "path": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.toolchain-private/bolt-rebuild/bolt-candidate",
+      "path": "./.toolchain-private/bolt-rebuild/bolt-candidate",
       "sha256": "9da859357daa12c11ef163e8dd42a0ac5893bd8c9683a82aa0a4bbcd6b8e9192",
       "size": 106888
     },

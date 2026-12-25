@@ -6,7 +6,7 @@
 // so the measured process is the real compiler. Every Wasm artifact is validated.
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir, cpus, platform, arch} from 'node:os';
+import {tmpdir, cpus, platform, arch, homedir} from 'node:os';
 import {join} from 'node:path';
 
 const ROUNDS = Number(process.env.ROUNDS) || 7;
@@ -104,7 +104,7 @@ try {
     console.log('| Corpus | Tool | Output | Peak RSS median (MiB) | Peak RSS max | Wall median (ms) | Bytes |');
     console.log('|---|---|---|---:|---:|---:|---:|');
     for (const r of rows) console.log(`| ${r.corpus} | ${r.tool} | ${r.output} | ${r.medianRssMiB} | ${r.maxRssMiB} | ${r.medianWallMs} | ${r.bytes} |`);
-    if (process.env.JSON_OUT) writeFileSync(process.env.JSON_OUT, JSON.stringify({header, rows}, null, 2));
+    if (process.env.JSON_OUT) writeFileSync(process.env.JSON_OUT, JSON.stringify({header, rows}, null, 2).split(homedir()).join('~'));
 } finally {
     rmSync(work, {recursive: true, force: true});
 }
