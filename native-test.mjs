@@ -580,6 +580,18 @@ try {
                 return load32(32) ^ load32(36) ^ load32(40) ^ load32(44) ^ load32(48) ^ load32(56) ^ load32(60) ^ load32(64) ^ load32(68);
             }
             export function notFold(x:i32, y:i32):i32 { return ((~x & y) * 3) ^ ((y | ~x) * 5) ^ ((~y ^ x) * 7) ^ (~x & ~y) ^ (x & ~x); }
+            export function shiftFold(x:i32, y:i32):i32 {
+                return ((y + (x << 3)) * 3) ^ (((x << 5) + y) * 5) ^ ((y - (x >>> 7)) * 7) ^ (((x >> 9) - y) * 11) ^
+                    (y & (x >>> 31)) ^ ((x << 1) | y) ^ (y ^ (x >> 31)) ^ (x + (x << 13)) ^ (x ^ (x >>> 0)) ^ (y + (x << 32)) ^ (y - (x >> 33));
+            }
+            export function shiftLocal(x:i32, y:i32):i32 { const t = x << 4; return (y + t) ^ (t - y) ^ t; }
+            export function shiftWord(m:i32, s:i32):i32 { store8(s, 3); store32(m + 12, 77); return load32(m + load8(s) * 4); }
+            export function loadLocal(p:i32, n:i32):i32 {
+                store32(p, p + 8); store32(p + 4, n); store32(p + 8, n * 3); store8(p + 12, 200);
+                let x = p; let s = 0; let i = 0;
+                while (i < 3) { x = load32(x); s = s * 7 + x; let b = load8(p + 12); s = s + b; x = p + (i & 1) * 4; i = i + 1; }
+                let y = load32(p + 4); y = y + load32(p + 8); return s ^ y;
+            }
             export function notLocal(x:i32, y:i32):i32 { let n = ~x; const m = n & y; return m + n * 3 + (n | y); }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
@@ -651,11 +663,19 @@ try {
         }
         assert.throws(() => memoryExports().cacheDiv(5, 0), WebAssembly.RuntimeError);
         invoke(['--run', memoryWasm, 'cacheDiv', '5', '0'], /division by zero/);
-        // and/orr/eor of a just-inverted temporary become bic/orn/eon; an inverted local stays.
+        // and/orr/eor of a just-inverted temporary become bic/orn/eon, and add/sub/and/orr/eor of a
+        // just-shifted one take a shifted operand; an inverted or shifted local stays.
         for (const x of [0, -1, 0x12345678, -2147483648]) for (const y of [0, -1, 0x0f0f0f0f, 7]) {
             memoryCompare('notFold', x, y);
             memoryCompare('notLocal', x, y);
+            memoryCompare('shiftFold', x, y);
+            memoryCompare('shiftLocal', x, y);
         }
+        for (const m of [0, 100, 65520]) memoryCompare('shiftWord', m, 40);
+        // A variable-address load lands directly in the local that takes it.
+        for (const p of [0, 64, 65520]) for (const n of [0, -9, 0x7fffffff]) memoryCompare('loadLocal', p, n);
+        memoryReject('loadLocal', 65524, 1);
+        memoryReject('shiftWord', 65524, 40);
         // Variable rotates become rorv, which masks the count to 5 bits as Wasm shifts do.
         for (const x of [0, 1, -1, 0x12345678, -2147483648])
             for (const r of [0, 1, 7, 31, 32, 33, 64, -1, -31, 2147483647])
