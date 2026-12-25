@@ -433,6 +433,33 @@ static int native_shift_word(uint32_t word) {
 
 /* If the last two words are `lsr a, x, #k` and `lsl b, x, #(32-k)` (either order) producing
    the two operands of an orr, drop them and leave `ror _, x, #k` in jit->rotate. */
+/* Variable rotates, `(x << r) | (x >>> (32 - r))` and `(x >>> r) | (x << (32 - r))`: the last
+   four words are `lsl|lsr a, x, r; mov w4, #32; sub t, w4, r; lsr|lsl b, x, t`. Wasm masks shift
+   counts to 5 bits and so does rorv, so these are `ror x, -r` and `ror x, r`. */
+static int native_rotate_variable(NativeJit *jit, unsigned left, unsigned right) {
+    unsigned pc = native_pc(jit);
+    if (pc < 4 || jit->label_pc > pc - 4 || jit->target_pc > pc - 4) return 0;
+    uint32_t w[4];
+    memcpy(w, jit->code.data + jit->code.len - 16, 16);
+    unsigned kind0 = w[0] & 0xffe0fc00, kind3 = w[3] & 0xffe0fc00;
+    int left_first = kind0 == 0x1ac02000 && kind3 == 0x1ac02400, right_first = kind0 == 0x1ac02400 && kind3 == 0x1ac02000;
+    if (!left_first && !right_first) return 0;
+    unsigned a = w[0] & 31, x = w[0] >> 5 & 31, r = w[0] >> 16 & 31;
+    unsigned t = w[2] & 31, b = w[3] & 31;
+    if (w[1] != 0x52800404 || w[2] != (0x4b000080u | r << 16 | t) || (w[3] >> 5 & 31) != x || (w[3] >> 16 & 31) != t)
+        return 0;
+    if (a == x || a == r || a == t || t == x || t == r || t == 4 || x == 4 || r == 4 || a == b ||
+        !((a == left && b == right) || (a == right && b == left)))
+        return 0;
+    jit->code.len -= 16;
+    if (left_first) {
+        native_emit(jit, 0x4b0003e4 | r << 16);  /* neg w4, r */
+        r = 4;
+    }
+    jit->rotate = 0x1ac02c00 | r << 16 | x << 5;
+    return 1;
+}
+
 static int native_rotate(NativeJit *jit, unsigned left, unsigned right) {
     if (jit->code.len < 8) return 0;
     uint32_t words[2];
@@ -1599,7 +1626,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     right = forwarded;
                 } else left = native_forward(jit, left, top, base, 0);
                 if (op == 0x72 && !immediate && values[top] == top && values[top - 1] == top - 1 &&
-                    native_rotate(jit, left, right)) {
+                    (native_rotate(jit, left, right) || native_rotate_variable(jit, left, right))) {
                     unsigned slot = top - 1;
                     if (!select_arm && top == base + 1 && code.pos < code.end && *code.pos == 0x21) {
                         code.pos++;

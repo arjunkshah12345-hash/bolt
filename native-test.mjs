@@ -492,6 +492,10 @@ try {
             export function scaledZero(x:i32):i32 { return ((x - 100) << 4) + 1600; }
             export function scaledWide(x:i32):i32 { return 16 + (x - 1000) * 2; }
             export function scaledLoad(i:i32):i32 { return load32(256 + (i - 3) * 4) ^ load32((i + 2) * 4 + 8); }
+            export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
+            export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
+            export function rotLive(x:i32, r:i32):i32 { const y = x + r; return ((y << r) | (y >>> (32 - r))) + y * 3 + r; }
+            export function rotLoop(x:i32, n:i32):i32 { let i = 0; let s = x; while (i < n) { s = ((s << i) | (s >>> (32 - i))) + i; i = i + 1; } return s; }
             export function bigLoops(n:i32):i32 {
                 let i=0; let s=0;
                 while (i < 1000) { s = s + i*n; i = i + 1; }
@@ -533,6 +537,11 @@ try {
         for (const i of [3, 100, 16000, 1073741827, -1073741821, 2147483647]) memoryCompare('scaledLoad', i);
         for (const i of [-100, 16384, 0x20000000]) memoryReject('scaledLoad', i);
         for (const n of [0, 1, 300, 301, 5000, -3]) memoryCompare('bigLoops', n);
+        // Variable rotates become rorv, which masks the count to 5 bits as Wasm shifts do.
+        for (const x of [0, 1, -1, 0x12345678, -2147483648])
+            for (const r of [0, 1, 7, 31, 32, 33, 64, -1, -31, 2147483647])
+                for (const name of ['rotlVar', 'rotrVar', 'rotLive']) memoryCompare(name, x, r);
+        for (const n of [0, 1, 40, 100]) memoryCompare('rotLoop', 0x9e3779b9 | 0, n);
         // Write-back: dirty words must reach memory before byte, unaligned, aliasing or
         // out-of-line reads, before calls and returns, at loop exits and on eviction.
         for (const u of [0, 5, -1, 0x12345678]) {
