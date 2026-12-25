@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- The compiler runs in the browser. `playground/build.sh` builds `bolt.c` to a 54 KB WebAssembly module (`site/bolt.wasm`), and the site's playground compiles what you type, shows the module's bytes by section and runs any export in a worker that is stopped after 3 seconds. `playground-test.mjs` checks it against the CLI: byte-identical modules, identical diagnostics.
+- A brand: the two-bar mark, the `bolt` lockup, carbon, paper and arc, Libre Franklin and Source Serif 4. The site is rebuilt around it, and `site/brand/` holds the guidelines page and the SVG and PNG files.
+
 ### Changed
 - ARM64 JIT: `while` loops guarded by a comparison against a constant up to 4095 (previously below 64) test at the loop bottom, so `while (i < 80)` takes one branch per iteration. `(x ± c) * 2^s + d` and `((x ± c) << s) + d` become a shift and one add, since wrapping i32 arithmetic makes the two equal; SHA-1 message-schedule addresses take two instructions instead of three. SHA-1 runs about 3% faster and SHA-256 about 6%.
 - ARM64 JIT: variable rotates `(x << r) | (x >>> (32 - r))` and `(x >>> r) | (x << (32 - r))` lower to `neg` + `ror` or a single `ror` instead of five instructions (Wasm and `rorv` both mask the count to 5 bits). MD5 runs about 10% faster.
