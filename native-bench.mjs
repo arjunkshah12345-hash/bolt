@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 
@@ -89,7 +89,10 @@ const input = `${dir}/input.ts`, wasm = `${dir}/out.wasm`;
 try {
     const rust = `${dir}/native-control`;
     if (compareRust || compareHost) {
-        const linker = existsSync('.tools/ziglang/zig') ? ['-C', 'linker=./zig-link.sh'] : [];
+        // Link through zig cc when available: ZIG=path, or a non-empty .tools/ziglang/zig.
+        const bundled = '.tools/ziglang/zig';
+        const useZig = process.env.ZIG || (existsSync(bundled) && statSync(bundled).size > 0);
+        const linker = useZig ? ['-C', 'linker=./zig-link.sh'] : [];
         console.log(execFileSync('rustc', ['-V'], {encoding: 'utf8'}).trim());
         execFileSync('rustc', ['-O', '-C', 'target-cpu=native', ...linker, 'native-control.rs', '-o', rust]);
     }

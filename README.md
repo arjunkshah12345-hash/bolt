@@ -101,22 +101,24 @@ On 1 MiB of repeated compiler source preloaded in memory, `node project-bench.mj
 
 These print `6` and `6765` on macOS ARM64. This is an in-process JIT, not a standalone native executable or a sandbox. Run trusted source only. It accepts decimal i32 arguments and prints a signed result. It parses the full source and indexes all Wasm bodies, but generates machine code only for the selected export and functions reachable through non-inlined calls. It uses a 4 MiB execution stack, at most 4,096 slots per frame and at most 128 MiB of machine code. Wasm output remains available without JIT support.
 
-The JIT keeps the first eleven frame slots in registers and saves only slots read after a call (unchanged parameters already sit in their frame slot). It uses immediate arithmetic and shifts, and tests simple `while` guards at the loop bottom so each iteration takes one branch. Straight-line leaf expressions up to 24 Wasm body bytes can inline without a new frame. A call whose result is returned immediately becomes a tail jump when the callee is not the current function, so self-recursion still exhausts the stack while mutual recursion reuses the frame. `node native-test.mjs` compares native results with Wasm, including nested calls, register spills, 129 arguments, recursive call graphs, traps and generated expression trees.
+The JIT keeps the first eleven frame slots in registers, passes the first eleven arguments in them, saves the return address only once a call is reachable, and saves only slots read after a call. It uses immediate arithmetic and shifts, and tests simple `while` guards at the loop bottom so each iteration takes one branch. Straight-line leaf expressions up to 24 Wasm body bytes can inline without a new frame. A call whose result is returned immediately becomes a tail jump when the callee is not the current function, so self-recursion still exhausts the stack while mutual recursion reuses the frame. `node native-test.mjs` compares native results with Wasm, including nested calls, register spills, 129 arguments, recursive call graphs, traps and generated expression trees.
 
 ### Native execution measurements
 
 `./bolt --bench-run example.ts fibonacci 25` reports the signed result, generated code bytes, out-of-line function count, JIT setup time, batch size and median/p95 execution nanoseconds per call. Setup includes decoding the internal module and preparing executable memory, not parsing the source. Both harnesses double the batch until 31 samples each take at least 100 µs or the batch reaches 65,536 calls. Every result must match the warm-up. Bolt restores arguments before each batch and between calls inside it; Rust uses `black_box` on inputs and outputs.
 
-Run `BASELINE=/path/to/older/bolt node native-bench.mjs --rust` with a baseline supporting `--bench-run`. Both the baseline and `--rust` are optional. Apple M4, rustc 1.97.0 `-O -C target-cpu=native`, median of four process medians, alternating order, results checked against Wasm. Execution only, milliseconds:
+Run `BASELINE=/path/to/older/bolt node native-bench.mjs --rust` with a baseline supporting `--bench-run`. Both the baseline and `--rust` are optional; without CLT `ld`, set `ZIG=/path/to/zig` to link the Rust control through `zig cc`. Apple M4, rustc 1.97.0 `-O -C target-cpu=native`, median of four process medians, alternating order, results checked against Wasm. Execution only, milliseconds. The stack JIT column is from an earlier run; the other two were measured together (2026-12-24, load average about 26, so ranges overlap):
 
 | Workload | Stack JIT | Register JIT | Native Rust |
 | --- | ---: | ---: | ---: |
-| Mixer, 1M rounds | 7.4040 | 0.7940 | 0.7794 |
-| Branches, 500k iterations | 3.1035 | 0.7810 | 0.5161 |
-| Helper calls, 200k iterations | 1.3655 | 0.3035 | 0.2026 |
-| Recursive Fibonacci(25) | 0.5000 | 0.2180 | 0.1277 |
+| Mixer, 1M rounds | 7.4040 | 1.3185 | 1.5926 |
+| Branches, 500k iterations | 3.1035 | 0.9535 | 0.8857 |
+| Helper calls, 200k iterations | 1.3655 | 0.3405 | 0.4230 |
+| Recursive Fibonacci(25) | 0.5000 | 0.3080 | 0.2844 |
 
-Bolt uses conditional selects for short nontrapping assignments and replaces eligible positive countdown sums with arithmetic. The million-term sum took 2.6015 ms on the stack JIT, versus 4.059 ns on the register JIT and 0.635 ns on Rust. At this scale call and argument handling dominate; these are not loop throughput measurements.
+On Fibonacci(32), alternating 21 process pairs, the register JIT takes 9.16 ms and Rust 8.54 ms. Like LLVM, Bolt turns `return X OP self(args)` (OP one of `+ * & | ^`) into one call plus a loop, so `f(n-1)+f(n-2)` makes one call per iteration.
+
+Bolt uses conditional selects for short nontrapping assignments and replaces eligible positive countdown sums with arithmetic. The million-term sum took 2.6015 ms on the stack JIT, versus 4.852 ns on the register JIT and 0.808 ns on Rust. At this scale call and argument handling dominate; these are not loop throughput measurements.
 
 `BASELINE=.tools/pre-tail node native-bench.mjs` on the workloads above was flat within run noise (mixer 1.419 vs 1.395 ms; branches 1.438 vs 1.474 ms; helper calls 0.507 vs 0.502 ms; Fibonacci 0.618 vs 0.552 ms). Mutual even/odd at depth 2,000 took 17.750 µs before tail calls and 4.648 µs after (median of 12 process medians, alternating order), with generated code 260 → 212 bytes. Depth 400,000 exhausted the pre-tail stack JIT and completed after; depth 5,000,000 also completed. Division traps through a tail call and self-recursive `recurse` still report stack exhaustion. SHA-256 `2fbf6f5aa3e19af35af2953fbaf7327d1287715f48db71ba336dd694b223ed20`; baseline `a709ce0e8a351f4eeda54fe0a8a482db907ce7247e0f3b42edaa0c4ea8911530`.
 
