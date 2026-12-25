@@ -99,21 +99,21 @@
 
 <section class="board-wrap" id="board" aria-label="Runtime against rustc -O and V8">
   <div class="board" data-ui role="list">
-    <button class="row" role="listitem" data-detail="State in linear memory at fixed addresses. Bolt trails rustc by 1.5×, and is 3× faster than V8.">
-      <span class="r-name">ChaCha20</span><span class="r-c">451 µs</span><span class="r-c">rustc 300 µs</span><span class="r-c">V8 1,358 µs</span><span class="status behind">Behind</span>
+    <button class="row" role="listitem" data-detail="State in linear memory at fixed addresses. Bolt trails rustc by 1.37×, and is 2.9× faster than V8.">
+      <span class="r-name">ChaCha20</span><span class="r-c">410 µs</span><span class="r-c">rustc 300 µs</span><span class="r-c">V8 1,191 µs</span><span class="status behind">Behind</span>
     </button>
-    <button class="row" role="listitem" data-detail="Message schedule indexed by a loop counter, so each access is bounds-checked. 1.28× rustc, 1.29× faster than V8.">
-      <span class="r-name">SHA-256</span><span class="r-c">760 µs</span><span class="r-c">rustc 594 µs</span><span class="r-c">V8 978 µs</span><span class="status behind">Behind</span>
+    <button class="row" role="listitem" data-detail="Message schedule indexed by a loop counter; guard pages catch out-of-bounds accesses, so there is no compare per access. 1.33× rustc, 1.46× faster than V8.">
+      <span class="r-name">SHA-256</span><span class="r-c">666 µs</span><span class="r-c">rustc 499 µs</span><span class="r-c">V8 970 µs</span><span class="status behind">Behind</span>
     </button>
-    <button class="row" role="listitem" data-detail="1.10× rustc. V8 is ahead here at 503 µs.">
-      <span class="r-name">SHA-1</span><span class="r-c">598 µs</span><span class="r-c">rustc 546 µs</span><span class="r-c">V8 503 µs</span><span class="status behind">Behind</span>
+    <button class="row" role="listitem" data-detail="1.19× rustc. V8 is ahead here at 501 µs.">
+      <span class="r-name">SHA-1</span><span class="r-c">532 µs</span><span class="r-c">rustc 448 µs</span><span class="r-c">V8 501 µs</span><span class="status behind">Behind</span>
     </button>
-    <button class="row open" role="listitem" aria-expanded="true" data-detail="The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.9× faster than V8.">
-      <span class="r-name">BLAKE2s</span><span class="r-c">432 µs</span><span class="r-c">rustc 330 µs</span><span class="r-c">V8 1,249 µs</span><span class="status behind">Behind</span>
-      <span class="r-detail">The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.9× faster than V8.</span>
+    <button class="row open" role="listitem" aria-expanded="true" data-detail="The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.8× faster than V8.">
+      <span class="r-name">BLAKE2s</span><span class="r-c">423 µs</span><span class="r-c">rustc 279 µs</span><span class="r-c">V8 1,190 µs</span><span class="status behind">Behind</span>
+      <span class="r-detail">The state lives in memory; the JIT keeps those words in registers across loop iterations with write-back stores. 0.33× the time of the build before register caching, 2.8× faster than V8.</span>
     </button>
     <button class="row" role="listitem" data-detail="Bolt takes 0.82× the time of rustc -O on the same source.">
-      <span class="r-name">MD5</span><span class="r-c">439 µs</span><span class="r-c">rustc 536 µs</span><span class="r-c">V8 364 µs</span><span class="status ahead">Ahead</span>
+      <span class="r-name">MD5</span><span class="r-c">445 µs</span><span class="r-c">rustc 545 µs</span><span class="r-c">V8 456 µs</span><span class="status ahead">Ahead</span>
     </button>
     <button class="row" role="listitem" data-detail="One million rounds of a rotate-and-add mixer, native Rust as the control.">
       <span class="r-name">Mixer</span><span class="r-c">1.32 ms</span><span class="r-c">rustc 1.59 ms</span><span class="r-c">V8 not run</span><span class="status ahead">Ahead</span>
