@@ -1,13 +1,13 @@
 {
   "kind": "bolt-verify-local",
   "createdAt": "2026-12-18T05:23:48.227Z",
-  "reportPath": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/verify-reports/verify-2026-12-18T05-23-48-226Z-17e56b8b.json",
+  "reportPath": "./verify-reports/verify-2026-12-18T05-23-48-226Z-17e56b8b.json",
   "worldClassGates": [
     "G15",
     "G16"
   ],
   "suite": "full",
-  "bolt": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.tools/fmtc/bolt",
+  "bolt": "./.tools/fmtc/bolt",
   "compilerSha256": "588a8d93030dda8ac11739dadebf4a17e5b292e1a6d90042036fb56d63763aa5",
   "sourceHashes": {
     "bolt.c": "afb02717f9a1f1281ad8f33572ac180605f08f6b5ab7edfd88713730322cde4a",
@@ -28,7 +28,7 @@
     "osType": "darwin",
     "zig": {
       "available": false,
-      "reason": "no usable zig (set --zig or ZIG=). tried: /Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.tools/ziglang/zig: zig binary is empty (unusable; refuse python/xcrun stubs): /Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.tools/ziglang/zig"
+      "reason": "no usable zig (set --zig or ZIG=). tried: ./.tools/ziglang/zig: zig binary is empty (unusable; refuse python/xcrun stubs): ./.tools/ziglang/zig"
     }
   },
   "checks": [
@@ -40,7 +40,7 @@
     {
       "name": "compiler_binary",
       "status": "pass",
-      "path": "/Users/arjunkshah21/.t3/scratch/2026-12-13-i-want-to-build-the-532d47e2/.tools/fmtc/bolt",
+      "path": "./.tools/fmtc/bolt",
       "sha256": "588a8d93030dda8ac11739dadebf4a17e5b292e1a6d90042036fb56d63763aa5",
       "size": 123864
     },
