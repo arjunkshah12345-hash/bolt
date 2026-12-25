@@ -5,7 +5,7 @@
 | Component | Untrusted input OK? | Boundary |
 | --- | --- | --- |
 | `bolt in.ts out.wasm`, `--project`, `--watch*` (compiler → Wasm) | **Yes, with limits below.** Fuzzed continuously under ASan + UBSan. | The emitted `.wasm` is a standalone module with no imports. Run it in a Wasm host such as Node, a browser or wasmtime. That host is the sandbox. |
-| `--run` / `--bench-run` (ARM64 in-process JIT) | **No.** Run trusted source only. | The JIT is not a sandbox. Generated code runs in the `bolt` process. Bounds checks, stack-exhaustion traps and code-size caps prevent accidental damage, but they are not a security boundary. |
+| `--run` / `--bench-run` (ARM64 in-process JIT) | **No.** Run trusted source only. | The JIT is not a sandbox. Generated code runs in the `bolt` process. Guard-page memory bounds, stack-exhaustion traps and code-size caps prevent accidental damage, but they are not a security boundary. |
 
 ## Compiler limits on untrusted source
 
