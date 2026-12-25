@@ -33,6 +33,7 @@ typedef struct {
     unsigned extra[32], extras;  /* registers lent to the cache around the current loop */
     unsigned spare21;  /* w21 is free when byte accesses compare against an immediate */
     unsigned spare30;  /* x30 is free once the return address is saved (calls are barriers) */
+    unsigned forward6; /* the operation being lowered never uses x6 as scratch (not signed div/rem) */
     unsigned dying;    /* registers of operand-stack temporaries the current operation consumes */
     unsigned nonneg;   /* locals 0..31 known to hold a value in [0, 2^20) here */
     unsigned scaled;   /* operand slots 0..31 holding an index that memory ops scale by 4 */
@@ -541,9 +542,12 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     uint32_t word, after = 0;
     memcpy(&word, jit->code.data + (pc - skip - 1) * 4, 4);
     if ((word & 0xffe0ffe0) != 0x2a0003e0 || (word & 31) != reg) return reg;
+    /* only a copy into an operand-stack temporary: a copy into a local defines the local */
+    unsigned own = reg < 18 ? reg - 7 : reg - 11;
+    if (reg < 7 || (reg >= 18 && reg <= 21) || reg > 28 || own < base) return reg;
     unsigned from = word >> 16 & 31, slot = from < 18 ? from - 7 : from - 11;
-    /* never x6: division and selects use it as scratch while reading their operands */
-    int dedicated = from == 29 || from == 3 || from == 2 || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
+    /* x6 only when the operation is not signed division or remainder, which use it as scratch */
+    int dedicated = from == 29 || from == 3 || from == 2 || (from == 6 && jit->forward6) || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
                     (from == 30 && jit->spare30);
     for (unsigned i = 0; i < jit->extras; i++) dedicated |= from == jit->extra[i];
     if (!dedicated && (from < 7 || (from >= 18 && from <= 21) || from > 28 || slot < top + 1 || slot < base)) return reg;
@@ -1919,7 +1923,16 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     native_written(jit, blocks, level, slot, k < (1u << 20) && !select_arm);
                     if (!select_arm && slot < REGISTER_SLOTS && native_is_const(values[top - 1])) {
                         top--;
-                        native_const(jit, NATIVE_REG(slot), native_constant(jit, values[top]));
+                        /* the same one-instruction constant written last in this straight-line run is
+                           still there (`r = f()` with an inlined f returning 0, in a loop) */
+                        unsigned reg = NATIVE_REG(slot), prev = jit->written[reg], len = jit->code.len;
+                        native_const(jit, reg, native_constant(jit, values[top]));
+                        uint32_t was, now;
+                        if (jit->code.len == len + 4 && prev < len / 4 && prev >= jit->label_pc && prev >= jit->target_pc) {
+                            memcpy(&was, jit->code.data + prev * 4, 4);
+                            memcpy(&now, jit->code.data + len, 4);
+                            if (was == now) jit->code.len = len, jit->written[reg] = prev;
+                        }
                         break;
                     }
                     unsigned value = native_read(jit, values[--top], 5);
@@ -2015,12 +2028,14 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 unsigned dying = 0;
                 if (!immediate && values[top] == top && top >= base && top < REGISTER_SLOTS) dying |= 1u << NATIVE_REG(top);
                 if (values[top - 1] == top - 1 && top - 1 >= base && top - 1 < REGISTER_SLOTS) dying |= 1u << NATIVE_REG(top - 1);
+                jit->forward6 = op != 0x6d && op != 0x6f;
                 if (!immediate) {
                     unsigned forwarded = native_forward(jit, right, top, base, 0), was = left;
                     left = native_forward(jit, left, top, base, 0);
                     if (left == was) left = native_forward(jit, left, top, base, 1);
                     right = forwarded;
                 } else left = native_forward(jit, left, top, base, 0);
+                jit->forward6 = 0;
                 if (op == 0x72 && !immediate && values[top] == top && values[top - 1] == top - 1 &&
                     (native_rotate(jit, left, right) || native_rotate_variable(jit, left, right))) {
                     unsigned slot = top - 1;

@@ -480,6 +480,14 @@ try {
                 while(i<280){ s=s*3+peek(i); i=i+4; }
                 return s;
             }
+            export function forwardLocal(p:i32, u:i32):i32 {
+                store32(20, p * 0);
+                p = load32(20);
+                store32(p + 1, u);
+                let k = 0;
+                while (k < 3) { store32(p + 1, k); k = k + 2; }
+                return load32(0) ^ load32(4) * 7 ^ p;
+            }
             export function cachedLoop(n:i32):i32 {
                 store32(16, 0);
                 let i=0;
@@ -613,6 +621,18 @@ try {
                 }
                 return s ^ t ^ load32(68);
             }
+            function zero(a:i32):i32 { store32(a, load32(a) + 1); return 0; }
+            export function constAgain(n:i32):i32 {
+                store32(48, 0);
+                let r = 5; let s = 0; let i = 0;
+                while (i < 6) {
+                    r = zero(48); s = s + r; r = zero(48);
+                    if ((i & 1) > 0) { r = 7; }
+                    s = s * 3 + r; r = 0; s = s + r; r = n; r = 0; s = s ^ r;
+                    i = i + 1;
+                }
+                return s + r + load32(48);
+            }
             export function notLocal(x:i32, y:i32):i32 { let n = ~x; const m = n & y; return m + n * 3 + (n | y); }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
@@ -652,6 +672,8 @@ try {
             for (const p of [4, 5, 8, 9, 11, 12]) memoryCompare('cachedAlias', p, u);
         }
         for (const n of [0, 1, 2, 7]) memoryCompare('cachedLoop', n);
+        // A local set from a cached word keeps its own register: reading it must not drop the copy.
+        for (const p of [4, 0, -7]) for (const u of [-3, 99]) memoryCompare('forwardLocal', p, u);
         // (x +- c) * 2^s + d folds to (x << s) + (d +- c*2^s) only because i32 wraps: check the
         // edges, and addresses that are in bounds only after wrapping.
         for (const x of [0, 3, 600, 1000, -1, 2147483647, -2147483648, 0x40000000, 0x1fffffff])
@@ -700,6 +722,8 @@ try {
             memoryCompare('reassocLoop', Math.min(p, 65484), x);
         }
         memoryReject('reassocChain', 65532, 1, 2);
+        // A constant a local already holds from earlier in the same straight-line run is not set again.
+        for (const n of [0, 1, -9]) memoryCompare('constAgain', n);
         // A variable-address load lands directly in the local that takes it.
         for (const p of [0, 64, 65520]) for (const n of [0, -9, 0x7fffffff]) memoryCompare('loadLocal', p, n);
         memoryReject('loadLocal', 65524, 1);
