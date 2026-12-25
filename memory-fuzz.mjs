@@ -1,6 +1,7 @@
 // Random memory programs: Bolt JIT (--run module.wasm) vs V8 on the same Wasm.
 // Usage: node memory-fuzz.mjs [rounds] [seed]. Exercises constant, overlapping and aliasing
-// addresses, branches, loops, inlined leaves and real calls (the JIT's cached memory words).
+// addresses, branches, loops, inlined leaves, real calls and division (the JIT's cached memory
+// words; x6 is both a cache register and division scratch).
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +18,7 @@ function expr(vars, depth) {
     if (r === 3) return `load32(${pick(consts.slice(0, 13))})`;
     if (r === 4) return `load8(${pick(consts)})`;
     if (r === 5) return `load32(p + ${pick([0, 4, 8, 1])})`;
-    const op = pick(['+', '-', '^', '&', '|', '*', '<<', '>>', '>>>']);
+    const op = pick(['+', '-', '^', '&', '|', '*', '<<', '>>', '>>>', '/', '%']);
     return `(${expr(vars, depth + 1)} ${op} ${expr(vars, depth + 1)})`;
 }
 function block(vars, depth, inLeaf, fns) {

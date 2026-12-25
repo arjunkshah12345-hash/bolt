@@ -27,8 +27,9 @@ typedef struct {
        entry is live while no label has been placed since `pc` and nothing has written its
        register since. */
     struct { unsigned pc, address, reg, use; } cache[16];
-    unsigned extra[18], extras;  /* registers of locals spilled around the current loop */
+    unsigned extra[32], extras;  /* registers lent to the cache around the current loop */
     unsigned spare21;  /* w21 is free when byte accesses compare against an immediate */
+    unsigned spare30;  /* x30 is free once the return address is saved (calls are barriers) */
     unsigned guard;    /* memory sits in a 4 GiB + 64 KiB reservation: out-of-bounds accesses fault */
     unsigned label_pc;
     unsigned written[32];  /* pc of the last instruction whose Rd field named each register */
@@ -484,6 +485,12 @@ static void native_flush_entry(NativeJit *jit, int entry) {
     native_emit(jit, 0xb9000000u | (jit->cache[entry].address >> 2) << 10 | 19u << 5 | jit->cache[entry].reg);
 }
 
+/* Save cached words held in reg before it is used as scratch (x6: division and selects). */
+static void native_claim(NativeJit *jit, unsigned reg) {
+    for (unsigned dirty = jit->dirty; dirty; dirty &= dirty - 1)
+        if (jit->cache[__builtin_ctz(dirty)].reg == reg) native_flush_entry(jit, (int)__builtin_ctz(dirty));
+}
+
 static void native_flush(NativeJit *jit) {
     while (jit->dirty) native_flush_entry(jit, __builtin_ctz(jit->dirty));
 }
@@ -523,7 +530,9 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     memcpy(&word, jit->code.data + (pc - skip - 1) * 4, 4);
     if ((word & 0xffe0ffe0) != 0x2a0003e0 || (word & 31) != reg) return reg;
     unsigned from = word >> 16 & 31, slot = from < 18 ? from - 7 : from - 11;
-    int dedicated = from == 29 || from == 3 || (from == 21 && jit->spare21) || (from == 20 && jit->guard);
+    /* never x6: division and selects use it as scratch while reading their operands */
+    int dedicated = from == 29 || from == 3 || (from == 21 && jit->spare21) || (from == 20 && jit->guard) ||
+                    (from == 30 && jit->spare30);
     for (unsigned i = 0; i < jit->extras; i++) dedicated |= from == jit->extra[i];
     if (!dedicated && (from < 7 || (from >= 18 && from <= 21) || from > 28 || slot < top + 1 || slot < base)) return reg;
     if (skip) {
@@ -568,6 +577,7 @@ static void native_binary(NativeJit *jit, unsigned op, unsigned left, unsigned r
         case 0x6b: native_emit(jit, 0x4b000000 | operands); break;
         case 0x6c: native_emit(jit, 0x1b007c00 | operands); break;
         case 0x6d: case 0x6f:
+            native_claim(jit, 6);
             native_emit(jit, 0x35000040 | right);
             native_branch(jit, jit->zero);
             if (op == 0x6d) {
@@ -964,6 +974,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
     struct { unsigned address, reg; } pins[16], before[16];
     unsigned pin_count = 0, pin_pass = 0, pin_level = 0, pin_entering = 0, before_count = 0;
     unsigned spill_mask = 0, spill_level = 0;
+    unsigned pin_free = 0, pin_round = 0;  /* temporaries the first pass never wrote */
     jit->extras = 0;
     struct {
         const uint8_t *pos;
@@ -1006,6 +1017,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 acc_pass = 2;
             }
         }
+        jit->spare30 = saved;
         unsigned op = native_byte(&code);
         int immediate = 0;
         unsigned literal = 0;
@@ -1037,7 +1049,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
         }
         /* A dirty word in a temporary register is stored before the stack can reach it. */
         for (unsigned dirty = jit->dirty; dirty; dirty &= dirty - 1) {
-            unsigned entry = __builtin_ctz(dirty), reg = jit->cache[entry].reg, mine = reg == 29 || reg == 3 || reg == 21 || reg == 20;
+            unsigned entry = __builtin_ctz(dirty), reg = jit->cache[entry].reg, mine = reg == 29 || reg == 3 || reg == 21 || reg == 20 || reg == 6 || reg == 30;
             for (unsigned i = 0; i < jit->extras; i++) mine |= reg == jit->extra[i];
             if (!mine && (reg < 18 ? reg - 7 : reg - 11) <= top) native_flush_entry(jit, (int)entry);
         }
@@ -1095,12 +1107,14 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                            registers above the operand stack come next. A free register wins,
                            else the oldest entry holding a usable register is evicted. */
                         int victim = -1;
-                        unsigned reg = 0, candidates[40], count = 0;
+                        unsigned reg = 0, candidates[64], count = 0;
                         if (wide) {
                             candidates[count++] = 29;
                             candidates[count++] = 3;
                             if (jit->spare21) candidates[count++] = 21;
                             if (jit->guard) candidates[count++] = 20;  /* no bounds compares read w20 */
+                            candidates[count++] = 6;   /* scratch only for division and selects */
+                            if (saved) candidates[count++] = 30;
                             for (unsigned i = 0; i < jit->extras; i++) candidates[count++] = jit->extra[i];
                             for (unsigned slot = REGISTER_SLOTS - 1; slot >= top + 2 && slot >= base; slot--)
                                 candidates[count++] = NATIVE_REG(slot);
@@ -1216,9 +1230,10 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     pin_level = level;
                     pin_count = 0;
                     pin_start = 1;
+                    pin_free = pin_round = 0;
                 } else if (op == 0x03 && pin_entering) {
                     pin_entering = 0;
-                    pin_start = 2;
+                    pin_start = pin_pass == 1 ? 1 : 2;
                 }
                 if (!saved && native_block_calls(code.pos, code.end)) native_save(jit, &saved, clean);
                 if (pin_start) {
@@ -1229,16 +1244,20 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     const uint8_t *loop_end = native_loop_end(code.pos, code.end, table, total, &safe);
                     unsigned reads, writes;
                     spill_mask = 0;
-                    if (loop_end && safe && level && blocks[level - 1].kind == 2 && blocks[level - 1].at == code.pos - 2 &&
-                        loop_end < code.end && *loop_end == 0x0b && native_scan(code.pos, loop_end, &reads, &writes, -1))
+                    int canonical = loop_end && safe && level && blocks[level - 1].kind == 2 && blocks[level - 1].at == code.pos - 2 &&
+                        loop_end < code.end && *loop_end == 0x0b && native_scan(code.pos, loop_end, &reads, &writes, -1);
+                    if (canonical)
                         for (unsigned slot = 0; slot < base && slot < REGISTER_SLOTS; slot++)
                             if (!((reads | writes) >> slot & 1)) spill_mask |= 1u << slot;
+                    if (!canonical) pin_free = 0;
                     jit->extras = 0;
                     for (unsigned slot = 0; slot < REGISTER_SLOTS; slot++)
                         if (spill_mask >> slot & 1) {
                             native_store(jit, NATIVE_REG(slot), slot);
                             jit->extra[jit->extras++] = NATIVE_REG(slot);
                         }
+                    for (unsigned slot = base; slot < REGISTER_SLOTS; slot++)
+                        if (pin_free >> slot & 1) jit->extra[jit->extras++] = NATIVE_REG(slot);
                     spill_level = level - 1;
                     if (pin_start == 2) {
                         unsigned first = native_pc(jit);
@@ -1310,6 +1329,15 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 native_check(top == base);
                 if (pin_pass && level - 1 == pin_level) {
                     if (pin_pass == 1 && pin_count) {
+                        /* Operand-stack registers the loop never wrote hold nothing in it: run
+                           the first pass again with them lent to the cache, then pin. */
+                        unsigned start = (unsigned)(pin_snap.len / 4), rerun = 0;
+                        if (!pin_round) {
+                            for (unsigned slot = base; slot < REGISTER_SLOTS; slot++)
+                                if (jit->written[NATIVE_REG(slot)] < start) pin_free |= 1u << slot;
+                            pin_round = 1;
+                            rerun = pin_free != 0;
+                        }
                         jit->code.len = pin_snap.len;
                         jit->queued = pin_snap.queued;
                         saved = pin_snap.saved;
@@ -1321,7 +1349,8 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                         }
                         memcpy(blocks, pin_snap.blocks, sizeof(NativeBlock) * level);
                         code.pos = pin_snap.pos;
-                        pin_pass = 2;
+                        pin_pass = rerun ? 1 : 2;
+                        if (rerun) pin_count = 0;
                         pin_entering = 1;
                         spill_mask = 0;
                         jit->extras = 0;
@@ -1333,7 +1362,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                     free(pin_snap.blocks);
                 }
                 native_patch(jit, blocks[--level].exits, native_pc(jit), 0x14000000);
-                if (spill_mask && level == spill_level) {
+                if ((spill_mask || jit->extras) && level == spill_level) {
                     for (unsigned slot = 0; slot < REGISTER_SLOTS; slot++)
                         if (spill_mask >> slot & 1) native_load(jit, NATIVE_REG(slot), slot);
                     spill_mask = 0;
@@ -1565,6 +1594,7 @@ static void native_body(NativeJit *jit, NativeReader code, NativeFunction *table
                 native_check(top >= base + 3);
                 unsigned cond_slot = values[--top];
                 unsigned if_false = native_read(jit, values[--top], 5);
+                native_claim(jit, 6);
                 unsigned if_true = native_read(jit, values[--top], 6);
                 unsigned slot = top;
                 if (code.pos < code.end && *code.pos == 0x21) {

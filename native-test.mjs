@@ -492,6 +492,47 @@ try {
             export function scaledZero(x:i32):i32 { return ((x - 100) << 4) + 1600; }
             export function scaledWide(x:i32):i32 { return 16 + (x - 1000) * 2; }
             export function scaledLoad(i:i32):i32 { return load32(256 + (i - 3) * 4) ^ load32((i + 2) * 4 + 8); }
+            export function cacheDiv(n:i32, d:i32):i32 {
+                store32(32, n); store32(36, 7); store32(40, 1); store32(44, 3); store32(48, 5); store32(52, 0);
+                store32(56, 11); store32(60, 13); store32(64, 17); store32(68, 19);
+                let i = 0;
+                while (i < 20) {
+                    store32(32, load32(32) + load32(36));
+                    store32(36, load32(36) ^ load32(40));
+                    store32(40, load32(40) + load32(44) + i);
+                    store32(44, load32(44) * 3 + load32(56));
+                    store32(56, load32(56) ^ load32(60));
+                    store32(60, load32(60) + load32(64));
+                    store32(64, load32(64) ^ load32(68));
+                    store32(68, load32(68) + load32(32));
+                    store32(48, load32(48) + load32(32) / d);
+                    store32(52, load32(52) + load32(48) % (d | 1));
+                    let v = load32(36);
+                    if (i > 5) { v = load32(60); }
+                    store32(72, v + load32(64));
+                    i = i + 1;
+                }
+                return load32(32) ^ load32(36) ^ load32(40) ^ load32(44) ^ load32(48) ^ load32(52) ^ load32(56) ^ load32(60) ^ load32(64) ^ load32(68) ^ load32(72);
+            }
+            function fib(n:i32):i32 { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }
+            export function cacheCall(n:i32):i32 {
+                store32(32, n); store32(36, 7); store32(40, 1); store32(44, 3); store32(48, 5);
+                store32(56, 11); store32(60, 13); store32(64, 17); store32(68, 19);
+                let i = 0;
+                while (i < 12) {
+                    store32(32, load32(32) + load32(36));
+                    store32(36, load32(36) ^ load32(40));
+                    store32(40, load32(40) + load32(44) + i);
+                    store32(44, load32(44) * 3 + load32(56));
+                    store32(56, load32(56) ^ load32(60));
+                    store32(60, load32(60) + load32(64));
+                    store32(64, load32(64) ^ load32(68));
+                    store32(68, load32(68) + fib(i & 7) + load32(48));
+                    store32(48, load32(48) + load32(32));
+                    i = i + 1;
+                }
+                return load32(32) ^ load32(36) ^ load32(40) ^ load32(44) ^ load32(48) ^ load32(56) ^ load32(60) ^ load32(64) ^ load32(68);
+            }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
             export function rotLive(x:i32, r:i32):i32 { const y = x + r; return ((y << r) | (y >>> (32 - r))) + y * 3 + r; }
@@ -537,6 +578,13 @@ try {
         for (const i of [3, 100, 16000, 1073741827, -1073741821, 2147483647]) memoryCompare('scaledLoad', i);
         for (const i of [-100, 16384, 0x20000000]) memoryReject('scaledLoad', i);
         for (const n of [0, 1, 300, 301, 5000, -3]) memoryCompare('bigLoops', n);
+        // x6 (division and select scratch) and x30 (link register) hold cached words in loops.
+        for (const n of [0, 1, -5, 0x7fffffff]) {
+            for (const d of [1, 3, -7, 1000]) memoryCompare('cacheDiv', n, d);
+            memoryCompare('cacheCall', n);
+        }
+        assert.throws(() => memoryExports().cacheDiv(5, 0), WebAssembly.RuntimeError);
+        invoke(['--run', memoryWasm, 'cacheDiv', '5', '0'], /division by zero/);
         // Variable rotates become rorv, which masks the count to 5 bits as Wasm shifts do.
         for (const x of [0, 1, -1, 0x12345678, -2147483648])
             for (const r of [0, 1, 7, 31, 32, 33, 64, -1, -31, 2147483647])
