@@ -449,6 +449,9 @@ static unsigned native_forward(NativeJit *jit, unsigned reg, unsigned top, unsig
     uint32_t word, after = 0;
     memcpy(&word, jit->code.data + (pc - skip - 1) * 4, 4);
     if ((word & 0xffe0ffe0) != 0x2a0003e0 || (word & 31) != reg) return reg;
+    /* only a copy into an operand-stack temporary: a copy into a local defines the local */
+    unsigned own = reg < 18 ? reg - 7 : reg - 11;
+    if (reg < 7 || (reg >= 18 && reg <= 21) || reg > 28 || own < base) return reg;
     unsigned from = word >> 16 & 31, slot = from < 18 ? from - 7 : from - 11;
     int dedicated = from == 29 || from == 3 || (from == 21 && jit->spare21) || (from == 20 && jit->guard);
     for (unsigned i = 0; i < jit->extras; i++) dedicated |= from == jit->extra[i];

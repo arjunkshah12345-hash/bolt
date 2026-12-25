@@ -480,6 +480,14 @@ try {
                 while(i<280){ s=s*3+peek(i); i=i+4; }
                 return s;
             }
+            export function forwardLocal(p:i32, u:i32):i32 {
+                store32(20, p * 0);
+                p = load32(20);
+                store32(p + 1, u);
+                let k = 0;
+                while (k < 3) { store32(p + 1, k); k = k + 2; }
+                return load32(0) ^ load32(4) * 7 ^ p;
+            }
             export function cachedLoop(n:i32):i32 {
                 store32(16, 0);
                 let i=0;
@@ -511,6 +519,8 @@ try {
             for (const p of [4, 5, 8, 9, 11, 12]) memoryCompare('cachedAlias', p, u);
         }
         for (const n of [0, 1, 2, 7]) memoryCompare('cachedLoop', n);
+        // A local set from a cached word keeps its own register: reading it must not drop the copy.
+        for (const p of [4, 0, -7]) for (const u of [-3, 99]) memoryCompare('forwardLocal', p, u);
         // Write-back: dirty words must reach memory before byte, unaligned, aliasing or
         // out-of-line reads, before calls and returns, at loop exits and on eviction.
         for (const u of [0, 5, -1, 0x12345678]) {
