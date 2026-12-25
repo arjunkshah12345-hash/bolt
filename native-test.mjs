@@ -492,6 +492,52 @@ try {
             export function scaledZero(x:i32):i32 { return ((x - 100) << 4) + 1600; }
             export function scaledWide(x:i32):i32 { return 16 + (x - 1000) * 2; }
             export function scaledLoad(i:i32):i32 { return load32(256 + (i - 3) * 4) ^ load32((i + 2) * 4 + 8); }
+            export function boundedFill(n:i32):i32 {
+                let i = 0;
+                while (i < 64) { store32(256 + i * 4, i * n + 1); i = i + 1; }
+                let s = 0;
+                i = 0;
+                while (i < 64) { s = s * 3 + load32(256 + i * 4) + load32(i * 4 + 252); i = i + 1; }
+                return s;
+            }
+            export function boundedCarry(n:i32):i32 {
+                let i = 0;
+                while (i < 16) { store32(256 + i * 4, n + i); i = i + 1; }
+                while (i < 40) { store32(i * 4 + 256, load32(256 + (i - 16) * 4) + load32(256 + (i - 1) * 4) * 3); i = i + 2; if ((i & 1) > 0) { i = i + 1; } }
+                return load32(256 + 38 * 4) ^ load32(256 + 39 * 4) ^ i;
+            }
+            export function boundedEnd(n:i32):i32 { let i = 0; let s = 0; while (i < n + 16384) { s = s + load32(i * 4); i = i + 1; } return s; }
+            export function boundedOver(n:i32):i32 { let i = 0; while (i < 16400) { store32(i * 4, i); i = i + 1; } return n; }
+            export function unboundedAfter(n:i32):i32 {
+                let i = 0; let s = 0;
+                while (i < 8) { s = s + load32(256 + i * 4); i = i + 1; }
+                i = n + i;
+                while (i < 64) { s = s * 3 + load32(256 + i * 4); i = i + 1; }
+                return s;
+            }
+            export function unboundedRotate(n:i32):i32 {
+                let i = 0; let s = 0;
+                i = (n << 3) | (n >>> 29);
+                while (i < 64) { s = s * 3 + load32(256 + i * 4); i = i + 1; }
+                return s;
+            }
+            export function unboundedStart(n:i32):i32 { let i = n; let s = 0; while (i < 64) { s = s + load32(256 + i * 4); i = i + 1; } return s; }
+            export function unboundedJoin(n:i32):i32 {
+                let i = 0; let s = 0;
+                if (n > 0) { i = 5; } else { i = n; }
+                while (i < 64) { s = s * 5 + load32(256 + i * 4); store32(256 + i * 4, s); i = i + 1; }
+                return s;
+            }
+            export function unboundedNested(n:i32):i32 {
+                let i = 0; let s = 0;
+                while (i < 60) { let j = 0; while (j < 3) { i = i + n; j = j + 1; } s = s + load32(256 + i * 4); i = i + 1; }
+                return s;
+            }
+            export function unboundedDown(n:i32):i32 {
+                let i = 0; let s = 0; let k = 0;
+                while (i < 60) { s = s + load32(256 + i * 4); i = i + 2; if (k < 5) { i = i - n; } k = k + 1; }
+                return s;
+            }
             export function cacheDiv(n:i32, d:i32):i32 {
                 store32(32, n); store32(36, 7); store32(40, 1); store32(44, 3); store32(48, 5); store32(52, 0);
                 store32(56, 11); store32(60, 13); store32(64, 17); store32(68, 19);
@@ -533,6 +579,20 @@ try {
                 }
                 return load32(32) ^ load32(36) ^ load32(40) ^ load32(44) ^ load32(48) ^ load32(56) ^ load32(60) ^ load32(64) ^ load32(68);
             }
+            export function notFold(x:i32, y:i32):i32 { return ((~x & y) * 3) ^ ((y | ~x) * 5) ^ ((~y ^ x) * 7) ^ (~x & ~y) ^ (x & ~x); }
+            export function shiftFold(x:i32, y:i32):i32 {
+                return ((y + (x << 3)) * 3) ^ (((x << 5) + y) * 5) ^ ((y - (x >>> 7)) * 7) ^ (((x >> 9) - y) * 11) ^
+                    (y & (x >>> 31)) ^ ((x << 1) | y) ^ (y ^ (x >> 31)) ^ (x + (x << 13)) ^ (x ^ (x >>> 0)) ^ (y + (x << 32)) ^ (y - (x >> 33));
+            }
+            export function shiftLocal(x:i32, y:i32):i32 { const t = x << 4; return (y + t) ^ (t - y) ^ t; }
+            export function shiftWord(m:i32, s:i32):i32 { store8(s, 3); store32(m + 12, 77); return load32(m + load8(s) * 4); }
+            export function loadLocal(p:i32, n:i32):i32 {
+                store32(p, p + 8); store32(p + 4, n); store32(p + 8, n * 3); store8(p + 12, 200);
+                let x = p; let s = 0; let i = 0;
+                while (i < 3) { x = load32(x); s = s * 7 + x; let b = load8(p + 12); s = s + b; x = p + (i & 1) * 4; i = i + 1; }
+                let y = load32(p + 4); y = y + load32(p + 8); return s ^ y;
+            }
+            export function notLocal(x:i32, y:i32):i32 { let n = ~x; const m = n & y; return m + n * 3 + (n | y); }
             export function rotlVar(x:i32, r:i32):i32 { return (x << r) | (x >>> (32 - r)); }
             export function rotrVar(x:i32, r:i32):i32 { return (x >>> r) | (x << (32 - r)); }
             export function rotLive(x:i32, r:i32):i32 { const y = x + r; return ((y << r) | (y >>> (32 - r))) + y * 3 + r; }
@@ -578,6 +638,24 @@ try {
         for (const i of [3, 100, 16000, 1073741827, -1073741821, 2147483647]) memoryCompare('scaledLoad', i);
         for (const i of [-100, 16384, 0x20000000]) memoryReject('scaledLoad', i);
         for (const n of [0, 1, 300, 301, 5000, -3]) memoryCompare('bigLoops', n);
+        // Inside `while (i < C)` with i proven in [0, 2^20), c + i*4 addresses i + c/4 scaled by
+        // the access; without the proof (any start, nested or decrementing writes) it must not.
+        for (const n of [0, 1, -1, 0x12345678]) { memoryCompare('boundedFill', n); memoryCompare('boundedCarry', n); }
+        for (const n of [-16384, -1, 0]) memoryCompare('boundedEnd', n);
+        memoryReject('boundedEnd', 1);
+        memoryReject('boundedOver', 0);
+        for (const n of [0, 63, 64, -64, -1, -60]) memoryCompare('unboundedStart', n);
+        for (const n of [-65, -2147483647]) memoryReject('unboundedStart', n);
+        for (const n of [1, 0, -64, -10]) memoryCompare('unboundedJoin', n);
+        for (const n of [0, -72, -10]) memoryCompare('unboundedAfter', n);
+        memoryReject('unboundedAfter', -100);
+        for (const n of [0, -8, 7]) memoryCompare('unboundedRotate', n);
+        memoryReject('unboundedRotate', -13);
+        memoryReject('unboundedJoin', -100);
+        for (const n of [0, 1, 2]) memoryCompare('unboundedNested', n);
+        memoryReject('unboundedNested', -20);
+        for (const n of [0, 1, 3, 10]) memoryCompare('unboundedDown', n);
+        memoryReject('unboundedDown', 200);
         // x6 (division and select scratch) and x30 (link register) hold cached words in loops.
         for (const n of [0, 1, -5, 0x7fffffff]) {
             for (const d of [1, 3, -7, 1000]) memoryCompare('cacheDiv', n, d);
@@ -585,6 +663,19 @@ try {
         }
         assert.throws(() => memoryExports().cacheDiv(5, 0), WebAssembly.RuntimeError);
         invoke(['--run', memoryWasm, 'cacheDiv', '5', '0'], /division by zero/);
+        // and/orr/eor of a just-inverted temporary become bic/orn/eon, and add/sub/and/orr/eor of a
+        // just-shifted one take a shifted operand; an inverted or shifted local stays.
+        for (const x of [0, -1, 0x12345678, -2147483648]) for (const y of [0, -1, 0x0f0f0f0f, 7]) {
+            memoryCompare('notFold', x, y);
+            memoryCompare('notLocal', x, y);
+            memoryCompare('shiftFold', x, y);
+            memoryCompare('shiftLocal', x, y);
+        }
+        for (const m of [0, 100, 65520]) memoryCompare('shiftWord', m, 40);
+        // A variable-address load lands directly in the local that takes it.
+        for (const p of [0, 64, 65520]) for (const n of [0, -9, 0x7fffffff]) memoryCompare('loadLocal', p, n);
+        memoryReject('loadLocal', 65524, 1);
+        memoryReject('shiftWord', 65524, 40);
         // Variable rotates become rorv, which masks the count to 5 bits as Wasm shifts do.
         for (const x of [0, 1, -1, 0x12345678, -2147483648])
             for (const r of [0, 1, 7, 31, 32, 33, 64, -1, -31, 2147483647])

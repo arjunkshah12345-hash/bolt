@@ -11,7 +11,12 @@ let seed = Number(process.argv[3] || 1);
 const rnd = n => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 8) % n; };
 const pick = a => a[rnd(a.length)];
 const consts = [0, 4, 8, 12, 16, 20, 24, 28, 1, 2, 3, 6, 64, 65532];
+// Loop counters in scope: indexed accesses c + (k +- j) * 4 exercise bounded-index addressing,
+// with bases near the end of memory and some negative starts so traps and unproven loops show up.
+const active = [];
+const indexed = () => `${pick([0, 256, 1000, 65500, 65520, 65532])} + (${pick(active)} ${pick(['+', '-'])} ${rnd(12)}) * 4`;
 function expr(vars, depth) {
+    if (active.length && rnd(5) === 0) return `load32(${indexed()})`;
     const r = rnd(depth > 2 ? 4 : 11);
     if (r === 0) return String(rnd(2000) - 1000);
     if (r === 1 || r === 2) return pick(vars);
@@ -27,12 +32,19 @@ function block(vars, depth, inLeaf, fns) {
     for (let i = 0; i < n; i++) {
         const r = rnd(inLeaf ? 5 : 10);
         const v = pick(vars);
+        if (active.length && rnd(6) === 0) { out += `store32(${indexed()}, ${expr(vars, 0)});\n`; continue; }
         if (r === 0 || r === 1) out += `store32(${pick(consts.slice(0, 13))}, ${expr(vars, 0)});\n`;
         else if (r === 2) out += `store8(${pick(consts)}, ${expr(vars, 0)});\n`;
         else if (r === 3) out += `${v} = ${expr(vars, 0)};\n`;
         else if (r === 4) out += `store32(${pick(['p', 'p + 4', 'p + 1', 'p + 8'])}, ${expr(vars, 0)});\n`;
         else if (r === 5 && depth < 3) out += `if (${expr(vars, 1)} > ${rnd(100)}) {\n${block(vars, depth + 1, inLeaf, fns)}} else {\n${block(vars, depth + 1, inLeaf, fns)}}\n`;
-        else if (r === 6 && depth < 2) out += `k${depth} = 0;\nwhile (k${depth} < ${1 + rnd(4)}) {\n${block(vars, depth + 1, inLeaf, fns)}k${depth} = k${depth} + 1;\n}\n`;
+        else if (r === 6 && depth < 2) {
+            const start = pick(['0', '0', '0', String(rnd(5) - 2)]), step = pick([1, 1, 2]);
+            active.push(`k${depth}`);
+            const body = block(vars, depth + 1, inLeaf, fns);
+            active.pop();
+            out += `k${depth} = ${start};\nwhile (k${depth} < ${1 + rnd(4)}) {\n${body}k${depth} = k${depth} + ${step};\n}\n`;
+        }
         else if (r === 7 && fns.leaf) out += `${v} = ${v} + leaf${fns.id}(${pick(consts.slice(0, 8))}, ${pick(consts.slice(0, 8))}, ${expr(vars, 1)});\n`;
         else if (r === 8 && fns.deep) out += `${v} = ${v} ^ deep${fns.id}(p, ${expr(vars, 1)});\n`;
         else out += `${v} = ${v} + load32(${pick(consts.slice(0, 8))});\n`;
