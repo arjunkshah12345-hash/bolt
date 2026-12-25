@@ -577,27 +577,25 @@ static int native_fold_not(NativeJit *jit, unsigned op, unsigned left, unsigned 
     return 1;
 }
 
-/* add/sub/and/orr/eor of a temporary the operation consumes, just made by lsl, lsr or asr by a
-   constant, take the shift as a shifted-register operand. */
+/* add/sub/and/orr/eor of a temporary the operation consumes, just made by `lsl` by 1-4, take
+   the shift as a shifted-register operand. Only small left shifts: lsr, asr, ror and larger
+   shifts as operands cost latency on Apple cores (SHA-256's sigma chains measured 4-6% slower). */
 static int native_fold_shift(NativeJit *jit, unsigned op, unsigned left, unsigned right, unsigned dest) {
     unsigned pc = native_pc(jit);
     if (!pc || jit->label_pc > pc - 1 || jit->target_pc > pc - 1) return 0;
     uint32_t word;
     memcpy(&word, jit->code.data + jit->code.len - 4, 4);
-    unsigned type, amount;
-    if ((word & 0xffe0fc00) == 0x53007c00) type = 1, amount = word >> 16 & 31;       /* lsr */
-    else if ((word & 0xffe0fc00) == 0x13007c00) type = 2, amount = word >> 16 & 31;  /* asr */
-    else if ((word & 0xffc00000) == 0x53000000 && (word >> 10 & 63) < 31 &&
-             (word >> 16 & 63) == ((32 - (31 - (word >> 10 & 63))) & 31)) type = 0, amount = 31 - (word >> 10 & 63);  /* lsl */
-    else return 0;
+    /* lsl #k is ubfm w, w, #(32 - k) & 31, #31 - k */
+    unsigned imms = word >> 10 & 63, amount = 31 - imms;
+    if ((word & 0xffc00000) != 0x53000000 || imms < 27 || imms > 30 || (word >> 16 & 63) != 32 - amount) return 0;
     unsigned t = word & 31, x = word >> 5 & 31, other;
-    if (!amount || t == 31 || x == 31 || !(jit->dying >> t & 1)) return 0;
+    if (t == 31 || x == 31 || !(jit->dying >> t & 1)) return 0;
     if (right == t && left != t) other = left;
     else if (left == t && right != t && op != 0x6b) other = right;
     else return 0;
     uint32_t base = op == 0x6a ? 0x0b000000 : op == 0x6b ? 0x4b000000 : op == 0x71 ? 0x0a000000 : op == 0x72 ? 0x2a000000 : 0x4a000000;
     jit->code.len -= 4;
-    native_emit(jit, base | type << 22 | x << 16 | amount << 10 | other << 5 | dest);
+    native_emit(jit, base | x << 16 | amount << 10 | other << 5 | dest);
     return 1;
 }
 
