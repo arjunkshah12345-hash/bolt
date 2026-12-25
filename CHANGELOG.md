@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-25
 
 ### Added
 - The compiler runs in the browser. `playground/build.sh` builds `bolt.c` to a 54 KB WebAssembly module (`site/bolt.wasm`), and the site's playground compiles what you type, shows the module's bytes by section and runs any export in a worker that is stopped after 3 seconds. `playground-test.mjs` checks it against the CLI: byte-identical modules, identical diagnostics.
