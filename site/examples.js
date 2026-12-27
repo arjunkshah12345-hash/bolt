@@ -1,7 +1,7 @@
 // Sources the playground offers. playground-test.mjs compiles each one with the CLI too.
 export const examples = [
     {
-        name: 'Greatest common divisor',
+        name: 'Greatest common divisor', file: 'gcd.ts',
         call: 'gcd', args: [270, 192],
         source: `export function gcd(left: i32, right: i32): i32 {
     while (right != 0) {
@@ -14,7 +14,7 @@ export const examples = [
 `,
     },
     {
-        name: 'Collatz steps',
+        name: 'Collatz steps', file: 'collatz.ts',
         call: 'steps', args: [27],
         source: `// How many steps until n reaches 1?
 export function steps(n: i32): i32 {
@@ -32,7 +32,7 @@ export function steps(n: i32): i32 {
 `,
     },
     {
-        name: 'Count primes',
+        name: 'Count primes', file: 'primes.ts',
         call: 'primes', args: [10000],
         source: `function prime(n: i32): i32 {
     if (n < 2) { return 0; }
@@ -56,7 +56,7 @@ export function primes(limit: i32): i32 {
 `,
     },
     {
-        name: 'Hash finalizer',
+        name: 'Hash finalizer', file: 'murmur.ts',
         call: 'mix', args: [42],
         source: `// MurmurHash3's 32-bit finalizer: wrapping i32 multiplies and shifts.
 export function mix(x: i32): i32 {
@@ -73,7 +73,7 @@ export function rotl(x: i32, r: i32): i32 {
 `,
     },
     {
-        name: 'Fibonacci',
+        name: 'Fibonacci', file: 'fibonacci.ts',
         call: 'fibonacci', args: [25],
         source: `export function fibonacci(index: i32): i32 {
     if (index < 2) { return index; }

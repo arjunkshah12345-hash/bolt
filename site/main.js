@@ -1,26 +1,48 @@
 import { loadBolt } from './compiler.js';
 import { examples } from './examples.js';
+import { highlight } from './highlight.js';
+import { disassemble } from './wat.js';
 
-document.documentElement.classList.add('js');
 const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const fmtMs = ms => ms < 0.1 ? 'under 0.1 ms' : `${ms.toFixed(1)} ms`; // browsers round performance.now() to 0.1 ms
 
-/* Playground: the real compiler, rerun on every edit. User code runs in a worker so a
-   loop that never ends can be stopped. */
-const source = $('source'), status = $('status'), hex = $('hex'), fnSelect = $('fn');
-const argsBox = $('args'), result = $('result'), exampleSelect = $('example');
-let compile = null, latest = null, timer = 0;
+/* ---------- Playground ---------- */
+const source = $('source'), hl = $('hl'), gutter = $('gutter'), wat = $('wat'), hex = $('hex');
+const fnSelect = $('fn'), argsBox = $('args'), consoleEl = $('console');
+const stState = $('st-state'), stText = $('st-text'), stMeta = $('st-meta');
+let compile = null, latest = null, timer = 0, current = 0;
 
-examples.forEach((e, i) => exampleSelect.add(new Option(e.name, i)));
-exampleSelect.addEventListener('change', () => { load(examples[exampleSelect.value]); });
+const tabs = $('tabs');
+examples.forEach((e, i) => {
+  const b = document.createElement('button');
+  b.className = 'tab'; b.type = 'button'; b.role = 'tab'; b.textContent = e.file;
+  b.setAttribute('aria-selected', String(i === 0));
+  b.addEventListener('click', () => open(i));
+  tabs.append(b);
+});
 
-function load(example) {
-  source.value = example.source;
-  rebuild(example);
+function open(i) {
+  current = i;
+  [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', String(j === i)));
+  source.value = examples[i].source;
+  source.scrollTop = 0;
+  paint();
+  rebuild(examples[i]);
 }
 
-const SECTION = { 1: 's-1', 3: 's-3', 7: 's-7', 10: 's-10' };
-function sections(bytes) {
-  // Wasm: 8-byte header, then (id, LEB128 size, payload) per section.
+function paint(errLine = 0) {
+  hl.innerHTML = highlight(source.value);
+  const lines = source.value.split('\n').length;
+  gutter.innerHTML = Array.from({ length: lines }, (_, i) => i + 1 === errLine ? `<span class="err">${i + 1}</span>` : i + 1).join('\n');
+  sync();
+}
+function sync() { hl.scrollTop = source.scrollTop; hl.scrollLeft = source.scrollLeft; gutter.scrollTop = source.scrollTop; }
+source.addEventListener('scroll', sync);
+
+const SECTION = { 1: ['s-1', 'types'], 3: ['s-3', 'functions'], 5: ['s-5', 'memory'], 7: ['s-7', 'exports'], 10: ['s-10', 'code'] };
+function showBytes(bytes) {
   const spans = [['s-h', 0, 8]];
   let at = 8;
   while (at < bytes.length) {
@@ -28,30 +50,32 @@ function sections(bytes) {
     let size = 0, shift = 0, b;
     do { b = bytes[at++]; size |= (b & 127) << shift; shift += 7; } while (b & 128);
     at += size;
-    spans.push([SECTION[id] || 's-x', start, at]);
+    spans.push([SECTION[id]?.[0] || 's-x', start, at]);
   }
-  return spans;
+  const h = b => (b < 16 ? '0' : '') + b.toString(16);
+  const key = `<span class="hex-key"><b class="s-h">header</b>${Object.values(SECTION).filter(([c]) => spans.some(s => s[0] === c)).map(([c, n]) => `<b class="${c}">${n}</b>`).join('')}</span>`;
+  hex.innerHTML = key + spans.map(([cls, a, z]) => `<span class="${cls}">${Array.from(bytes.subarray(a, z), h).join(' ')}</span>`).join(' ');
 }
 
-function showBytes(bytes) {
-  const h = b => (b < 16 ? '0' : '') + b.toString(16); // hex byte
-  hex.innerHTML = '<code>' + sections(bytes).map(([cls, from, to]) =>
-    `<span class="${cls}">${Array.from(bytes.subarray(from, to), h).join(' ')}</span>`).join(' ') + '</code>';
+function status(ok, text, meta = '') {
+  stState.classList.toggle('bad', !ok);
+  stState.classList.remove('loading');
+  stText.textContent = text;
+  stMeta.textContent = meta;
 }
 
 function rebuild(preset) {
   if (!compile) return;
   const out = compile(source.value);
   if (!out.ok) {
-    status.textContent = `Line ${out.line}, column ${out.column}: ${out.message}`;
-    status.classList.add('err');
+    paint(out.line);
+    status(false, `${examples[current]?.file ?? 'source'}:${out.line}:${out.column}  ${out.message}`);
     latest = null;
     return;
   }
-  status.classList.remove('err');
-  // Browsers round performance.now() to 0.1 ms or coarser outside cross-origin isolation.
-  const ms = out.ms < 0.1 ? 'under 0.1 ms' : `${out.ms.toFixed(1)} ms`;
-  status.textContent = `${out.bytes.length} bytes, ${out.functions} function${out.functions === 1 ? '' : 's'}, compiled in ${ms}`;
+  paint();
+  status(true, `Compiled in ${fmtMs(out.ms)}`, `${out.bytes.length} bytes · ${out.functions} function${out.functions === 1 ? '' : 's'} · wasm32`);
+  wat.innerHTML = disassemble(out.bytes);
   showBytes(out.bytes);
   const module = new WebAssembly.Module(out.bytes);
   const instance = new WebAssembly.Instance(module, {});
@@ -59,11 +83,10 @@ function rebuild(preset) {
     .map(e => ({ name: e.name, arity: instance.exports[e.name].length }));
   const previous = fnSelect.value;
   latest = { bytes: out.bytes, exported };
-  fnSelect.replaceChildren(...exported.map(e => new Option(`${e.name}(${e.arity ? '…' : ''})`, e.name)));
+  fnSelect.replaceChildren(...exported.map(e => new Option(e.name, e.name)));
   const wanted = preset?.call || (exported.some(e => e.name === previous) ? previous : exported[0]?.name);
   if (wanted) fnSelect.value = wanted;
   drawArgs(preset?.args);
-  if (preset) result.textContent = '';
 }
 
 function drawArgs(values) {
@@ -79,13 +102,20 @@ function drawArgs(values) {
 }
 fnSelect.addEventListener('change', () => drawArgs());
 
-source.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(rebuild, 60); });
+source.addEventListener('input', () => { paint(); clearTimeout(timer); timer = setTimeout(rebuild, 40); });
 source.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('run').requestSubmit(); return; }
   if (e.key !== 'Tab' || e.shiftKey) return;
   e.preventDefault();
   source.setRangeText('    ', source.selectionStart, source.selectionEnd, 'end');
-  rebuild();
+  paint(); rebuild();
 });
+
+document.querySelectorAll('.out-tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.out-tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  wat.hidden = b.dataset.view !== 'wat';
+  hex.hidden = b.dataset.view !== 'hex';
+}));
 
 const WORKER = URL.createObjectURL(new Blob([`onmessage = async ({data}) => {
   try {
@@ -96,84 +126,157 @@ const WORKER = URL.createObjectURL(new Blob([`onmessage = async ({data}) => {
   } catch (error) { postMessage({error: String(error.message || error)}); }
 };`], { type: 'text/javascript' }));
 
+function log(html) {
+  consoleEl.querySelector('.hint')?.remove();
+  const p = document.createElement('p');
+  p.innerHTML = html;
+  consoleEl.append(p);
+  while (consoleEl.children.length > 30) consoleEl.firstChild.remove();
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
 $('run').addEventListener('submit', e => {
   e.preventDefault();
   if (!latest) return;
   const name = fnSelect.value;
   const args = [...argsBox.querySelectorAll('input')].map(i => i.value | 0);
+  const call = `${esc(name)}(${args.join(', ')})`;
   const worker = new Worker(WORKER);
-  const stop = setTimeout(() => { worker.terminate(); result.textContent = `${name} was still running after 3 s, so it was stopped.`; }, 3000);
-  result.textContent = 'Running…';
+  const stop = setTimeout(() => { worker.terminate(); log(`<span class="bad">${call} still running after 3 s, stopped</span>`); }, 3000);
   worker.onmessage = ({ data }) => {
     clearTimeout(stop); worker.terminate();
-    result.textContent = data.error ? `Trap: ${data.error}` : `${name}(${args.join(', ')}) returns ${data.value} in ${data.ms < 0.1 ? 'under 0.1' : data.ms.toFixed(1)} ms`;
+    log(data.error ? `${call} <span class="bad">trap: ${esc(data.error)}</span>` : `${call} → <span class="val">${data.value}</span>  <span>${fmtMs(data.ms)}</span>`);
   };
   worker.postMessage({ bytes: latest.bytes, name, args });
 });
 
-fetch('bolt.wasm').then(r => r.arrayBuffer()).then(loadBolt).then(c => {
-  compile = c;
-  for (let i = 0; i < 3; i++) c(examples[0].source); // warm the engine so the first timing is not a cold start
-  rebuild(examples[0]);
-}).catch(() => {
-  status.textContent = 'The compiler could not load here. Clone the repository and run sh build.sh.';
-  status.classList.add('err');
+/* ---------- Benchmarks ---------- */
+const KERNELS = [ // crypto-bench.mjs, 21 rounds, Apple M4, medians in µs
+  ['SHA-256', 649, 668, 1184], ['SHA-1', 490, 605, 539], ['MD5', 309, 430, 349], ['BLAKE2s', 398, 330, 1675], ['ChaCha20', 381, 284, 1404],
+];
+const MAX = 1700;
+$('bench-rows').innerHTML = KERNELS.map(([name, bolt, rust, v8]) => {
+  const r = bolt / rust;
+  const bar = (cls, v, us) => `<div class="b-bar${us ? ' us' : ''}"><span class="b-track"><span class="b-fill ${cls}" style="--w:${(v / MAX * 100).toFixed(1)}%"></span></span><span class="b-val">${v.toLocaleString('en-US')} µs</span></div>`;
+  return `<div class="b-group"><span class="b-name">${name}</span><div class="b-bars">${bar('k-bolt', bolt, true)}${bar('k-rust', rust)}${bar('k-v8', v8)}</div><span class="b-ratio ${r < 1 ? 'ahead' : 'behind'}">${r.toFixed(2)}× rustc</span></div>`;
+}).join('');
+
+/* ---------- Terminal: real output from the CLI ---------- */
+const P = '<span class="p">❯</span> ';
+const SESSIONS = {
+  run: ['zsh · bolt --run', [
+    `${P}<span class="o">./bolt --run example.ts gcd 270 192</span>`, '6',
+    `${P}<span class="o">./bolt --run example.ts fibonacci 30</span>`, '832040',
+    `${P}<span class="o">./bolt --bench-run example.ts fibonacci 25</span>`,
+    '<span class="d">{"result":75025,"code_bytes":244,"jit_functions":1,\n "jit_ns":75000,"median_ns":362000.000}</span>']],
+  project: ['zsh · corpus/crypto', [
+    `${P}<span class="o">bolt --project -j 6 --memory crypto.wasm *.ts</span>`,
+    '<span class="d">{"ok":true,"files":6,"jobs":6,"reused_files":0,\n "relinked_files":6,"functions":21,\n "read_parse_ns":1079000,"link_ns":13000,\n "total_ns":2146000}</span>',
+    `${P}<span class="o">wc -c crypto.wasm</span>`, '    7891 crypto.wasm']],
+  fmt: ['zsh · bolt --fmt', [
+    `${P}<span class="o">cat mix.ts</span>`, 'export function f(a:i32):i32{return a+1;}',
+    `${P}<span class="o">bolt --fmt --check mix.ts</span>`, 'mix.ts', '<span class="r">exit 1</span>',
+    `${P}<span class="o">bolt --fmt mix.ts && cat mix.ts</span>`, 'export function f(a: i32): i32 {\n    return a + 1;\n}']],
+  lsp: ['bolt --lsp · JSON-RPC', [
+    '<span class="d">→ textDocument/hover  mix.ts 4:37</span>',
+    '<span class="g">← export function mix(state: i32, round: i32): i32</span>',
+    '<span class="d">→ textDocument/didOpen  mix.ts</span>',
+    '<span class="r">← publishDiagnostics  4:48  unknown function</span>',
+    '<span class="d">capabilities: hover · definition · documentSymbol\n              formatting · diagnostics on open and change</span>']],
+};
+let typing = 0;
+function play(key) {
+  const [title, lines] = SESSIONS[key];
+  $('term-title').textContent = title;
+  const term = $('term');
+  clearTimeout(typing);
+  if (reduced) { term.innerHTML = lines.join('\n') + '\n' + P + '<span class="caret"></span>'; return; }
+  term.innerHTML = '';
+  let i = 0;
+  const step = () => {
+    if (i >= lines.length) { term.insertAdjacentHTML('beforeend', P + '<span class="caret"></span>'); return; }
+    term.insertAdjacentHTML('beforeend', lines[i] + '\n');
+    typing = setTimeout(step, lines[i++].startsWith(P) ? 380 : 140);
+  };
+  step();
+}
+document.querySelectorAll('#tool-list button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#tool-list button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  play(b.dataset.tool);
+}));
+
+/* ---------- Live differential fuzzing: Bolt's output on V8 vs a JavaScript reference ---------- */
+const OPS = [['+', (x, y) => (x + y) | 0], ['-', (x, y) => (x - y) | 0], ['*', Math.imul], ['&', (x, y) => x & y], ['|', (x, y) => x | y],
+  ['^', (x, y) => x ^ y], ['<<', (x, y) => x << y], ['>>', (x, y) => x >> y], ['>>>', (x, y) => (x >>> y) | 0]];
+const rand = n => Math.floor(Math.random() * n);
+function expr(depth) {
+  if (depth === 0 || Math.random() < 0.25) {
+    const pick = rand(3);
+    if (pick === 0) return ['a', (a) => a];
+    if (pick === 1) return ['b', (a, b) => b];
+    const c = rand(4) ? rand(32) : rand(2147483647);
+    return [String(c), () => c];
+  }
+  const [op, f] = OPS[rand(OPS.length)];
+  const [ls, lf] = expr(depth - 1), [rs, rf] = expr(depth - 1);
+  return [`(${ls} ${op} ${rs})`, (a, b) => f(lf(a, b), rf(a, b))];
+}
+const fuzz = $('fuzz');
+let checks = 0, fuzzing = 0;
+function fuzzOnce() {
+  if (!compile) return;
+  const [text, ref] = expr(3);
+  const out = compile(`export function f(a: i32, b: i32): i32 { return ${text}; }`);
+  const a = rand(2) ? rand(1000) : (Math.random() * 4294967296) | 0, b = rand(2) ? rand(40) : (Math.random() * 4294967296) | 0;
+  let line;
+  if (!out.ok) line = `<span class="r">compile error: ${esc(out.message)}</span>`;
+  else {
+    const got = new WebAssembly.Instance(new WebAssembly.Module(out.bytes), {}).exports.f(a, b);
+    const want = ref(a, b);
+    checks++;
+    const shown = text.length > 44 ? text.slice(0, 43) + '…' : text;
+    line = got === want ? `<span class="d">${String(checks).padStart(5)}</span>  ${esc(shown)}  <span class="g">${got}</span>`
+      : `<span class="r">${checks} MISMATCH ${esc(text)} a=${a} b=${b}: wasm ${got}, js ${want}</span>`;
+  }
+  fuzz.insertAdjacentHTML('beforeend', `<span>${line}</span>`);
+  while (fuzz.children.length > 24) fuzz.firstChild.remove();
+}
+const fuzzWatch = new IntersectionObserver(([e]) => {
+  clearInterval(fuzzing);
+  if (e.isIntersecting && !reduced) fuzzing = setInterval(fuzzOnce, 260);
+  else if (e.isIntersecting) for (let i = 0; i < 14; i++) fuzzOnce();
 });
 
-/* Scale: compile time from the measured rate of 0.98 ms per 10,000 functions. */
-const count = $('count'), countOut = $('count-out'), figure = $('figure');
-const functionsAt = v => Math.round(10 ** (2 + v * 0.04) / 10) * 10 || 100; // 100 to 1,000,000, log scale
-function scale() {
-  const n = functionsAt(+count.value);
-  countOut.textContent = n.toLocaleString('en-US');
-  const ms = n * 0.098 / 1000;
-  figure.textContent = ms < 0.1 ? ms.toFixed(3) : ms < 10 ? ms.toFixed(2) : ms.toFixed(1);
-}
-count.addEventListener('input', scale);
-scale();
-
-/* Benchmarks: crypto-bench.mjs, 21 rounds, Apple M4, medians in microseconds. */
-const KERNELS = {
-  sha256: { title: 'SHA-256, 16 KB × 4', bolt: 649, rust: 668, v8: 1184, fact: 'Message schedule indexed by a loop counter. Guard pages catch out-of-bounds accesses, so no access pays for a bounds compare.' },
-  sha1: { title: 'SHA-1, 16 KB × 4', bolt: 490, rust: 605, v8: 539, fact: 'Long add chains are reassociated so the value that arrives last is added last.' },
-  md5: { title: 'MD5, 16 KB × 4', bolt: 309, rust: 430, v8: 349, fact: 'Variable rotates lower to one ror; each round is a handful of instructions.' },
-  blake2s: { title: 'BLAKE2s, 16 KB × 4', bolt: 398, rust: 330, v8: 1675, fact: 'Its state lives in linear memory; the JIT keeps 13 of the 16 words in registers across the loop.' },
-  chacha20: { title: 'ChaCha20, 16 KB × 4', bolt: 381, rust: 284, v8: 1404, fact: 'The widest gap left: the byte-at-a-time xor loop costs 12 instructions per byte.' },
-};
-const bench = document.querySelector('.bench');
-const buttons = document.querySelectorAll('.k-list button');
-function pick(key) {
-  const k = KERNELS[key];
-  const max = Math.max(k.bolt, k.rust, k.v8);
-  buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === key)));
-  $('card-title').textContent = k.title;
-  const rows = [['Bolt JIT', k.bolt, true], ['rustc -O', k.rust], ['V8 Wasm', k.v8]];
-  $('bars').innerHTML = rows.map(([name, v, us]) => `<div class="b-row${us ? ' us' : ''}"><span class="b-name">${name}</span><span class="b-track"><span class="b-fill" style="--w:${(v / max * 100).toFixed(1)}%"></span></span><span class="b-val">${v.toLocaleString('en-US')} µs</span></div>`).join('');
-  const r = k.bolt / k.rust;
-  $('card-note').textContent = r < 1 ? `${r.toFixed(2)}× the time of rustc -O: Bolt is ahead.` : `${r.toFixed(2)}× the time of rustc -O: Bolt is behind.`;
-  $('k-fact').textContent = k.fact;
-  bench.classList.add('swap');
-  setTimeout(() => bench.classList.remove('swap'), 450);
-}
-buttons.forEach(b => b.addEventListener('click', () => pick(b.dataset.k)));
-pick('sha1');
-
-/* Entrances: each section's parts rise in turn, once. The band opens like a shutter. */
-const groups = [
-  ['.play-head', 'h2, p'], ['.play', '.ide'], ['.scale', 'h2, .slider, .figure, .working'],
-  ['.kernels', 'h2, li'], ['.bench', '.card, .k-fact'], ['.how-head', 'h2, p'], ['.how-body', '.diag, .phases > div'],
-  ['.tools-head', 'h2, p'], ['.tiles', '.t'], ['.cta', '.flank, .act > *'], ['.foot', '.foot-mark, .foot-cols ul'],
-];
-const watch = new IntersectionObserver(entries => entries.forEach(entry => {
-  if (!entry.isIntersecting) return;
-  entry.target.querySelectorAll('.rise').forEach(el => el.classList.add('in'));
-  if (entry.target.classList.contains('band')) { entry.target.classList.remove('shut'); setTimeout(() => entry.target.classList.add('open'), 1100); }
-  watch.unobserve(entry.target);
-}), { threshold: 0, rootMargin: '0px 0px -10% 0px' });
-groups.forEach(([root, parts]) => document.querySelectorAll(root).forEach(r => {
-  r.querySelectorAll(parts).forEach((el, i) => { el.classList.add('rise'); el.style.setProperty('--d', `${Math.min(i, 6) * 75}ms`); });
-  watch.observe(r);
+/* ---------- Copy buttons ---------- */
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.dataset.copy); } catch { return; }
+  const label = b.querySelector('.copy-label') || b;
+  const was = label.textContent;
+  label.textContent = 'Copied';
+  setTimeout(() => { label.textContent = was; }, 1400);
 }));
-const band = document.querySelector('.band');
-band.classList.add('shut');
-watch.observe(band);
+
+/* ---------- Reveals: windows and figures resolve once ---------- */
+const reveal = new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('in');
+  reveal.unobserve(e.target);
+}), { rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('.figs .fig').forEach((f, i) => f.style.setProperty('--d', `${i * 90}ms`));
+document.querySelectorAll('.reveal, .bench').forEach(el => reveal.observe(el));
+
+/* ---------- Boot ---------- */
+source.value = examples[0].source;
+paint();
+stState.classList.add('loading');
+play('run');
+fetch('bolt.wasm').then(r => r.arrayBuffer()).then(loadBolt).then(c => {
+  compile = c;
+  examples.forEach(e => c(e.source)); // warm the engine first
+  const t = performance.now();
+  examples.forEach(e => c(e.source));
+  const all = performance.now() - t;
+  $('page-stat').textContent = `This page compiled its ${examples.length} examples in ${fmtMs(all)}, in your browser.`;
+  open(0);
+  fuzzWatch.observe(fuzz);
+}).catch(() => status(false, 'The compiler could not load here. Clone the repository and run sh build.sh.'));
