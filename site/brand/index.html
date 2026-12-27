@@ -3,163 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bolt brand: the mark, colours, type and voice</title>
-<meta name="description" content="How Bolt looks and sounds: the two-bar mark, the lockup, carbon, paper and arc, Libre Franklin and Source Serif 4, and the files to download.">
-<meta name="theme-color" content="#0F110F">
+<title>Bolt brand: mark, colour, type and voice</title>
+<meta name="description" content="How Bolt looks and sounds: the two-bar mark, the lockup, three colours, two typefaces, and the files to download.">
+<meta name="theme-color" content="#08090A">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:image" content="https://arjunkshah12345-hash.github.io/bolt/og.png">
+<script>document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="brand.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="b-hero">
-  <nav class="bar" aria-label="Main">
-    <a class="brand" href="../" aria-label="Bolt, home"><img src="lockup-dark.svg" alt="Bolt" width="99" height="30"></a>
-    <div class="nav-links">
+
+<header class="nav" id="top">
+  <div class="nav-in">
+    <a class="logo" href="../" aria-label="Bolt, home"><img src="lockup-dark.svg" alt="" width="73" height="22"></a>
+    <nav class="nav-links" aria-label="Sections">
       <a href="#mark">Mark</a>
       <a href="#colour">Colour</a>
       <a href="#type">Type</a>
-      <a class="cut small" href="#files">Files</a>
-    </div>
-  </nav>
-  <div class="b-hero-body">
-    <h1>One bar, cut once.</h1>
-    <p class="lead">Bolt reads source once and never turns back. Its mark is a single slanted bar, cut and shifted along the slant: the stroke goes in at the top and comes out at the bottom. Everything else on this page follows from that bar.</p>
+      <a href="#voice">Voice</a>
+    </nav>
+    <div class="nav-cta"><a class="btn primary" href="#files">Download files</a></div>
   </div>
-  <svg class="b-giant" viewBox="0 0 33 48" aria-hidden="true"><path d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg>
 </header>
 
 <main id="main">
 
-<section class="b-sec b-mark" id="mark" aria-labelledby="mark-h">
-  <div class="b-text">
-    <h2 id="mark-h">The mark</h2>
-    <p>Two identical bars, 18 units wide and 26 deep, leaning 1 across for every 2 down. The lower bar is the upper one dropped 22 units and moved 2 to the right, so the two meet in a 4-unit overlap and the outline steps out by 13 on each side. The whole mark sits in a 33 × 48 box and is the same when turned half a circle.</p>
-    <p>Draw it from the path, never by eye: <code>M13 0H31L20 22H33L20 48H2L13 26H0Z</code>.</p>
+<section class="b-hero wrap" aria-labelledby="b-h">
+  <h1 id="b-h">The Bolt brand. <span class="dim">One bar, cut once.</span></h1>
+  <p class="sub">Bolt reads source once and never turns back. Its mark is a single slanted bar, cut and shifted along its own slant: the stroke goes in at the top and comes out at the bottom.</p>
+  <div class="b-stage window reveal">
+    <svg class="b-mark-big" viewBox="0 0 33 48" role="img" aria-label="The Bolt mark"><path d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg>
   </div>
-  <figure class="build" aria-label="The mark split into its two bars">
-    <svg viewBox="-4 -4 92 56" role="img" aria-label="Upper bar, lower bar, and the two joined">
-      <path fill="#D4FF3A" d="M13 0H31L18 26H0Z"/>
-      <path fill="#5B5F57" d="M15 22H33L20 48H2Z" transform="translate(0 0)"/>
-      <path fill="#D4FF3A" d="M60 0H78L67 22H80L67 48H49L60 26H47Z"/>
+</section>
+
+<section class="b-sec wrap b-split" id="mark" aria-labelledby="mark-h">
+  <div>
+    <h2 id="mark-h" class="big">The mark. <span class="dim">Two identical bars and one rule: lean 1 across for every 2 down.</span></h2>
+    <dl class="specs">
+      <div><dt>Box</dt><dd>33 × 48 units</dd></div>
+      <div><dt>Bar</dt><dd>18 wide, 26 deep, slant 1 : 2</dd></div>
+      <div><dt>Join</dt><dd>dropped 22, shifted 2, overlapping 4</dd></div>
+      <div><dt>Symmetry</dt><dd>unchanged by a half turn</dd></div>
+      <div><dt>Path</dt><dd><code>M13 0H31L20 22H33L20 48H2L13 26H0Z</code></dd></div>
+    </dl>
+  </div>
+  <figure class="window build reveal">
+    <svg viewBox="-6 -6 96 60" role="img" aria-label="Upper bar and lower bar drawn apart, then joined into the mark">
+      <path class="bar-a" d="M13 0H31L18 26H0Z"/>
+      <path class="bar-b" d="M15 22H33L20 48H2Z"/>
+      <path class="bar-a" d="M60 0H78L67 22H80L67 48H49L60 26H47Z"/>
     </svg>
-    <figcaption><span>Upper bar over lower bar</span><span>The mark</span></figcaption>
+    <figcaption><span>FIG 1.1 Two bars</span><span>FIG 1.2 The mark</span></figcaption>
   </figure>
 </section>
 
-<section class="b-sec b-lockups" aria-labelledby="lock-h">
-  <h2 id="lock-h">Lockup and clear space</h2>
+<section class="b-sec wrap" aria-labelledby="lock-h">
+  <h2 id="lock-h" class="big">Lockup. <span class="dim">The mark beside the name, set lower case like the command.</span></h2>
   <div class="locks">
-    <figure class="lock dark"><img src="lockup-dark.svg" alt="Bolt lockup in arc and paper on carbon" width="498" height="150"></figure>
-    <figure class="lock light"><img src="lockup-light.svg" alt="Bolt lockup in carbon on paper" width="498" height="150"></figure>
-    <figure class="lock arc"><img src="lockup-light.svg" alt="Bolt lockup in carbon on arc" width="498" height="150"></figure>
+    <figure class="lock l-dark reveal"><img src="lockup-dark.svg" alt="Bolt lockup on the dark ground" width="331" height="100"><figcaption>On ground</figcaption></figure>
+    <figure class="lock l-light reveal"><img src="lockup-light.svg" alt="Bolt lockup on ink" width="331" height="100"><figcaption>On ink</figcaption></figure>
+    <figure class="lock l-arc reveal"><img src="lockup-light.svg" alt="Bolt lockup on arc" width="331" height="100"><figcaption>On arc</figcaption></figure>
   </div>
-  <ul class="rules" role="list">
-    <li><h3>Name and mark together</h3><p>The wordmark is <code>bolt</code> in Libre Franklin 800 at −3.5% tracking, lower case like the command. The mark is as tall as the <i>b</i>, and the gap between them is 30% of that height.</p></li>
-    <li><h3>Clear space</h3><p>Keep a margin of half the mark's height on every side. Nothing else, text included, goes inside it.</p></li>
-    <li><h3>Smallest sizes</h3><p>The mark alone down to 16 px, where it stays two clear bars. The lockup down to 72 px wide; below that use the mark.</p></li>
+  <ul class="rules">
+    <li><strong>Proportions.</strong> The mark is as tall as the <i>b</i>; the gap is 30% of that height. The wordmark is outlined Libre Franklin 800 at −3.5%: use the files, never retype it.</li>
+    <li><strong>Clear space.</strong> Half the mark's height on every side, text included.</li>
+    <li><strong>Smallest sizes.</strong> The mark alone to 16 px; the lockup to 72 px wide.</li>
   </ul>
 </section>
 
-<section class="b-sec b-colour" id="colour" aria-labelledby="colour-h">
-  <h2 id="colour-h">Colour</h2>
-  <p class="b-intro">A dark page with light type and one electric accent. Arc is for the mark, the one action and the thing that is selected, never for running text on paper.</p>
+<section class="b-sec wrap" id="colour" aria-labelledby="colour-h">
+  <h2 id="colour-h" class="big">Colour. <span class="dim">A near-black ground, one ink at three strengths, and one electric accent used sparingly.</span></h2>
   <div class="swatches">
-    <div class="sw sw-carbon"><h3>Carbon</h3><p>#0F110F<br>RGB 15 17 15</p><p>The ground. About 70% of any page.</p></div>
-    <div class="sw sw-paper"><h3>Paper</h3><p>#EDEDE8<br>RGB 237 237 232</p><p>All text on carbon; the ground of light surfaces.</p></div>
-    <div class="sw sw-arc"><h3>Arc</h3><p>#D4FF3A<br>RGB 212 255 58</p><p>The mark, the button, the selected item. Carbon type on it.</p></div>
-    <div class="sw sw-graphite"><h3>Graphite</h3><p>#1D201C<br>RGB 29 32 28</p><p>A surface one step up from carbon: panels, editors.</p></div>
-    <div class="sw sw-stone"><h3>Stone</h3><p>#DAD8CE<br>RGB 218 216 206</p><p>A step down from paper: tracks, quiet fills.</p></div>
+    <div class="sw s-ground reveal"><span class="sw-name">Ground</span><span class="sw-hex">#08090A</span><span class="sw-role">Every page. Surfaces step up from it: #0E0F10, #141516.</span></div>
+    <div class="sw s-ink reveal"><span class="sw-name">Ink</span><span class="sw-hex">#F2F3F1</span><span class="sw-role">Text at 100%, 62% and 52%. Never pure white.</span></div>
+    <div class="sw s-arc reveal"><span class="sw-name">Arc</span><span class="sw-hex">#D4FF3A</span><span class="sw-role">The mark, the primary button, Bolt's own figures. Under 5% of any screen.</span></div>
   </div>
-  <div class="ratio" aria-label="Proportions: carbon 70, graphite 12, paper 12, arc 6">
-    <span style="flex:70" class="r-carbon"></span><span style="flex:12" class="r-graphite"></span><span style="flex:12" class="r-paper"></span><span style="flex:6" class="r-arc"></span>
+  <div class="ramp" aria-label="Ink at 100, 62, 52 and 22 percent, and hairlines at 13 and 8 percent">
+    <span style="--o:1">100</span><span style="--o:.62">62</span><span style="--o:.52">52</span><span style="--o:.22">22</span><span class="h" style="--o:.13">13</span><span class="h" style="--o:.08">8</span>
   </div>
-  <p class="b-note">Contrast: paper on carbon 16.1:1, carbon on arc 16.4:1, carbon on paper 16.1:1. Arc on paper is 1.0:1, so the pair is never used for anything that must be read.</p>
+  <p class="foot-note">Ink on ground is 17.9:1 and ground on arc 17.2:1. Arc on ink is 1.0:1, so the two never meet where something must be read.</p>
 </section>
 
-<section class="b-sec b-type" id="type" aria-labelledby="type-h">
-  <h2 id="type-h">Type</h2>
+<section class="b-sec wrap" id="type" aria-labelledby="type-h">
+  <h2 id="type-h" class="big">Type. <span class="dim">Inter does the talking, JetBrains Mono shows the work.</span></h2>
   <div class="specimens">
-    <div class="spec-a">
-      <p class="s-big">Aa</p>
-      <h3>Libre Franklin</h3>
-      <p>700 for headings, tracked −3.5% and set tight at 0.95; 800 only in the wordmark and the largest figures. Labels, buttons and numbers in tables use it too.</p>
+    <div class="spec-card window reveal">
+      <p class="spec-big">Aa</p>
+      <p class="spec-name">Inter</p>
+      <p class="spec-use">Headings at 500, tracked −3% to −4.5% and set at 1.0–1.12. Body at 400, 16 px, 1.6. Hierarchy comes from size and ink strength, not weight.</p>
     </div>
-    <div class="spec-b">
-      <p class="s-big serif">Aa</p>
-      <h3>Source Serif 4</h3>
-      <p>400 for reading, at 17–19 px with 1.55 leading and 45–75 characters to the line. Italic for the rare quotation.</p>
-    </div>
-    <div class="spec-c">
-      <pre><code>export function gcd(a: i32, b: i32): i32</code></pre>
-      <h3>The system monospace</h3>
-      <p>Only for code and command lines, exactly as they would be typed.</p>
+    <div class="spec-card window reveal">
+      <p class="spec-big mono">{ }</p>
+      <p class="spec-name">JetBrains Mono</p>
+      <p class="spec-use">Code, commands, bytes, file names and any figure a machine produced. Ligatures off, so every character reads as typed.</p>
     </div>
   </div>
 </section>
 
-<section class="b-sec b-motif" aria-labelledby="motif-h">
-  <h2 id="motif-h">The bar does the work</h2>
-  <p class="b-intro">The mark's slant is the only shape. Corners are square everywhere else, and there are no shadows, gradients or outlines.</p>
-  <ul class="uses" role="list">
-    <li><div class="use-demo"><a class="cut" href="../#playground">Compile in your browser</a></div><h3>Buttons</h3><p>One bar, cut at the mark's slant.</p></li>
-    <li><div class="use-demo"><span class="tickrow">SHA-1<i></i></span></div><h3>Selection</h3><p>A small bar follows what is chosen.</p></li>
-    <li><div class="use-demo mask"><img src="../assets/ferranti-f100-l-microprocessor-die-photograph.jpg" alt="Die photograph of the Ferranti F100-L microprocessor" width="1600" height="1593" loading="lazy"></div><h3>Pictures</h3><p>Photographs are cropped to a long bar.</p></li>
-  </ul>
-  <div class="strip" aria-label="Pictures of computing's material world, each cropped to the bar">
-    <figure><img src="../assets/chip-layout-from-the-development-phase-of.jpg" alt="Hand-drawn chip layout of the Intel 4004 from 1971" width="1600" height="1191" loading="lazy"></figure>
-    <figure><img src="../assets/5c2a5953r-49913961083-silicon-wafer-20200519.jpg" alt="A silicon wafer of repeated dies catching rainbow light" width="1600" height="1067" loading="lazy"></figure>
-    <figure><img src="../assets/punched-card-program-deck-agr.jpg" alt="A deck of punched cards for one program, labelled in red marker" width="1600" height="1218" loading="lazy"></figure>
+<section class="b-sec wrap" id="voice" aria-labelledby="voice-h">
+  <h2 id="voice-h" class="big">Voice. <span class="dim">Say what was measured, how, and where Bolt is behind.</span></h2>
+  <div class="voice">
+    <div class="v reveal"><p class="v-say">“0.81× the time of rustc -O on SHA-1, median of 21 rounds on an Apple M4.”</p><p class="v-not">Not: “Blazing-fast performance.”</p><!-- taste-skill-ignore: a counter-example --></div>
+    <div class="v reveal"><p class="v-say">“ChaCha20 still takes 1.34× as long as rustc.”</p><p class="v-not">Not: leaving the losing rows out of the chart.</p></div>
+    <div class="v reveal"><p class="v-say">“Bolt never builds a syntax tree.”</p><p class="v-not">Not: “Revolutionary AST-free architecture.”</p></div>
   </div>
-  <p class="b-note">Pictures come from the material of computing (dies, wafers, layouts, punched cards), found in open collections and credited. They are never shown as Bolt's own product.</p>
 </section>
 
-<section class="b-sec b-voice" aria-labelledby="voice-h">
-  <h2 id="voice-h">How Bolt talks</h2>
-  <ul class="voice" role="list">
-    <li><h3>Give the number and how it was measured</h3><p class="say">“0.81× the time of rustc -O on SHA-1, median of 21 rounds on an Apple M4.”</p><p class="dont">Not: “Blazing-fast performance.”</p><!-- taste-skill-ignore: a counter-example --></li>
-    <li><h3>Say where it is behind</h3><p class="say">“ChaCha20 still takes 1.34× as long as rustc.”</p><p class="dont">Not: leaving the losing rows out of the table.</p></li>
-    <li><h3>Plain words, sentence case</h3><p class="say">“Bolt never builds a syntax tree.”</p><p class="dont">Not: “Revolutionary AST-free architecture.”</p></li>
+<section class="b-sec wrap" aria-labelledby="dont-h">
+  <h2 id="dont-h" class="big">Leave the mark alone. <span class="dim">No turning, stretching, outlining or new colours.</span></h2>
+  <ul class="donts">
+    <li class="reveal"><svg viewBox="-8 -8 49 64" aria-hidden="true"><path transform="rotate(20 16.5 24)" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Rotated</p></li>
+    <li class="reveal"><svg viewBox="-8 -8 49 64" aria-hidden="true"><path transform="scale(1.35 .8) translate(-4 6)" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Stretched</p></li>
+    <li class="reveal"><svg viewBox="-8 -8 49 64" aria-hidden="true"><path class="outline" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Outlined</p></li>
+    <li class="reveal on-ink"><svg viewBox="-8 -8 49 64" aria-hidden="true"><path d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Arc on ink</p></li>
   </ul>
 </section>
 
-<section class="b-sec b-dont" aria-labelledby="dont-h">
-  <h2 id="dont-h">Leave the mark alone</h2>
-  <ul class="donts" role="list">
-    <li><svg viewBox="-6 -6 45 60" aria-hidden="true"><path transform="rotate(20 16.5 24)" fill="#D4FF3A" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Don't rotate or mirror it.</p></li>
-    <li><svg viewBox="-6 -6 45 60" aria-hidden="true"><path transform="scale(1.35 0.8) translate(-4 6)" fill="#D4FF3A" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Don't stretch it.</p></li>
-    <li><svg viewBox="-6 -6 45 60" aria-hidden="true"><path fill="none" stroke="#D4FF3A" stroke-width="2" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Don't outline it.</p></li>
-    <li class="on-paper"><svg viewBox="-6 -6 45 60" aria-hidden="true"><path fill="#D4FF3A" d="M13 0H31L20 22H33L20 48H2L13 26H0Z"/></svg><p>Don't put arc on paper.</p></li>
-  </ul>
-</section>
-
-<section class="b-sec b-files" id="files" aria-labelledby="files-h">
-  <h2 id="files-h">Files</h2>
-  <ul class="files" role="list">
+<section class="b-sec wrap" id="files" aria-labelledby="files-h">
+  <h2 id="files-h" class="big">Files. <span class="dim">SVG for screens, PNG where a platform insists.</span></h2>
+  <ul class="files window">
     <li><a href="mark.svg" download>Mark, arc</a><span>SVG</span></li>
-    <li><a href="mark-carbon.svg" download>Mark, carbon</a><span>SVG</span></li>
-    <li><a href="mark-paper.svg" download>Mark, paper</a><span>SVG</span></li>
-    <li><a href="lockup-dark.svg" download>Lockup for dark grounds</a><span>SVG</span></li>
-    <li><a href="lockup-light.svg" download>Lockup for light grounds</a><span>SVG</span></li>
-    <li><a href="wordmark-paper.svg" download>Wordmark, paper</a><span>SVG</span></li>
-    <li><a href="wordmark-carbon.svg" download>Wordmark, carbon</a><span>SVG</span></li>
+    <li><a href="mark-paper.svg" download>Mark, ink</a><span>SVG</span></li>
+    <li><a href="mark-carbon.svg" download>Mark, ground</a><span>SVG</span></li>
+    <li><a href="lockup-dark.svg" download>Lockup for dark backgrounds</a><span>SVG</span></li>
+    <li><a href="lockup-light.svg" download>Lockup for light backgrounds</a><span>SVG</span></li>
+    <li><a href="wordmark-paper.svg" download>Wordmark, ink</a><span>SVG</span></li>
+    <li><a href="wordmark-carbon.svg" download>Wordmark, ground</a><span>SVG</span></li>
     <li><a href="icon.svg" download>App icon</a><span>SVG</span></li>
     <li><a href="icon-512.png" download>App icon, 512 px</a><span>PNG</span></li>
     <li><a href="og.png" download>Social card, 1200 × 630</a><span>PNG</span></li>
   </ul>
-  <p class="b-note">The wordmark is outlined from Libre Franklin (SIL Open Font License). The marks are MIT licensed with the rest of Bolt; please don't use them to suggest that a project is Bolt or endorsed by it.</p>
+  <p class="foot-note">The wordmark is outlined from Libre Franklin (SIL Open Font License). The marks are MIT licensed with the rest of Bolt; please don't use them to suggest a project is Bolt or endorsed by it.</p>
 </section>
 
 </main>
 
-<footer class="foot">
-  <div class="foot-last"><p>Bolt, 2026. MIT licensed.</p><a class="cut small" href="../">Back to Bolt</a></div>
-  <p class="credits">Pictures: <a href="https://commons.wikimedia.org/w/index.php?curid=196076573">“Ferranti F100-L Microprocessor Die Photograph”</a> by Revaldinho, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=147243300">Intel 4004 chip layout</a> by Wolfgang Stief, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en/">CC0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=152547842">“Silicon Wafer 20200519”</a> by Rob Bulmahn, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=16041053">“Punched card program deck”</a> by ArnoldReinhold, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>; all via Wikimedia Commons.</p>
+<footer class="footer">
+  <div class="wrap foot-last">
+    <p>© 2026 Bolt · MIT licensed</p>
+    <a class="btn ghost" href="../">Back to Bolt</a>
+  </div>
 </footer>
 <script src="brand.js"></script>
 </body>
